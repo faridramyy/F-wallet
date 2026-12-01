@@ -40,7 +40,7 @@ export function AccountCard({
       ref={containerRef}
       style={style}
       className={cn(
-        "group flex aspect-square flex-col justify-between rounded-xl border border-border bg-card p-3 text-card-foreground transition-colors sm:p-4",
+        "group flex flex-col justify-between rounded-xl border border-border bg-card p-3 text-card-foreground transition-colors sm:p-4",
         isDragging ? "opacity-50 shadow-lg" : "hover:bg-muted/40",
       )}
     >

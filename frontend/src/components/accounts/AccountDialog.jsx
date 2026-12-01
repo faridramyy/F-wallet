@@ -175,6 +175,8 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
         <Input
           {...bind("opening_balance")}
           type="number"
+          // Can be negative, and the iOS decimal keypad has no minus key.
+          inputMode={null}
           step="0.01"
           placeholder="0.00"
         />

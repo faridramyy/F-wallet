@@ -216,7 +216,8 @@ export function AccountsPage() {
           getId={(account) => account.account_id}
           disabled={savingOrder}
           onReorder={handleReorder}
-          className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4"
+          // auto-rows-fr: every row as tall as the tallest card, so all cards match.
+          className="grid auto-rows-fr grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4"
           renderItem={(account, sortable) => (
             <AccountCard
               account={account}

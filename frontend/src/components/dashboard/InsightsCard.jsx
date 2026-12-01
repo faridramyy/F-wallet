@@ -58,8 +58,13 @@ export function InsightsCard({
           <Insight
             icon={CalendarClock}
             label="Projected month-end spending"
-            value={money(dailyAverage * daysInMonth)}
-            detail="If you keep spending at this pace"
+            // A few days of data (e.g. rent on the 1st) project absurd totals.
+            value={today >= 7 ? money(dailyAverage * daysInMonth) : "—"}
+            detail={
+              today >= 7
+                ? "If you keep spending at this pace"
+                : "Available after the first week"
+            }
           />
         ) : (
           <Insight

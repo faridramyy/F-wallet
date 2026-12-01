@@ -307,7 +307,16 @@ export function GroceriesPage() {
           onValueChange={setActiveTab}
           className="lg:w-auto"
           items={[
-            { value: "best", icon: TrendingDown, label: "Best prices" },
+            {
+              value: "best",
+              icon: TrendingDown,
+              label: (
+                <>
+                  <span className="sm:hidden">Best</span>
+                  <span className="max-sm:hidden">Best prices</span>
+                </>
+              ),
+            },
             {
               value: "log",
               icon: Receipt,
