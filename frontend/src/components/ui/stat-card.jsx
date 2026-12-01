@@ -49,8 +49,8 @@ function StatCard({
   delta,
 }) {
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-card p-5 text-card-foreground">
-      <div className="flex items-start justify-between gap-3">
+    <div className="flex flex-col rounded-xl border border-border bg-card p-4 text-card-foreground sm:p-5">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         <p className="text-sm text-muted-foreground">{label}</p>
 
         {Icon && (
@@ -62,7 +62,7 @@ function StatCard({
 
       <p
         className={cn(
-          "mt-3 truncate text-2xl font-semibold tracking-tight",
+          "mt-3 truncate text-xl font-semibold tracking-tight sm:text-2xl",
           valueClassName,
         )}
       >
@@ -80,14 +80,21 @@ function StatCard({
 }
 
 const GRID_COLUMNS = {
-  3: "sm:grid-cols-3",
-  4: "sm:grid-cols-2 xl:grid-cols-4",
+  // Phones: the first tile spans both columns, the other two share a row.
+  3: "[&>:first-child]:col-span-2 sm:grid-cols-3 sm:[&>:first-child]:col-span-1",
+  4: "xl:grid-cols-4",
 };
 
-// The standard row of overview tiles: one column on phones, then 3 or 4.
+// The standard row of overview tiles: two columns on phones, then 3 or 4.
 function StatGrid({ columns = 4, className, children }) {
   return (
-    <section className={cn("grid gap-4", GRID_COLUMNS[columns], className)}>
+    <section
+      className={cn(
+        "grid grid-cols-2 gap-3 sm:gap-4",
+        GRID_COLUMNS[columns],
+        className,
+      )}
+    >
       {children}
     </section>
   );

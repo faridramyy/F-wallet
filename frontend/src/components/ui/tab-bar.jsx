@@ -14,7 +14,7 @@ const variants = {
   // Equal-width segments on a muted track, for switching a form's mode.
   segmented: {
     list: "grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1",
-    tab: "justify-center rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm",
+    tab: "justify-center rounded-md px-2 py-1.5 sm:px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-background aria-selected:text-foreground aria-selected:shadow-sm",
   },
 };
 
@@ -50,7 +50,12 @@ function TabBar({
             styles.tab,
           )}
         >
-          {Icon && <Icon className="size-4" />}
+          {Icon && (
+            // Phones: drop icons when 3+ tabs share the row.
+            <Icon
+              className={cn("size-4", items.length > 2 && "max-sm:hidden")}
+            />
+          )}
           {label}
         </button>
       ))}

@@ -1,4 +1,6 @@
-import { Search, X } from "lucide-react";
+import { useState } from "react";
+import { ListFilter, Search, X } from "lucide-react";
+import { cn } from "cn";
 
 import { Button } from "../ui/button";
 import { DateRangePicker } from "../ui/date-range-picker";
@@ -29,6 +31,14 @@ export function TransactionFilters({
   categories,
 }) {
   const set = (key) => (value) => onChange({ ...filters, [key]: value });
+  // Phones show only the search box until "Filters" is opened.
+  const [open, setOpen] = useState(false);
+  const activeCount = [
+    filters.accountId,
+    filters.categoryId,
+    filters.type,
+    filters.from || filters.to,
+  ].filter(Boolean).length;
 
   const categorySelectOptions = [
     { value: "", label: "All categories" },
@@ -53,7 +63,25 @@ export function TransactionFilters({
         </div>
       </Field>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Button
+        variant="outline"
+        className="w-full lg:hidden"
+        aria-expanded={open}
+        aria-controls="transaction_filters"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <ListFilter />
+        {open ? "Hide filters" : "Filters"}
+        {activeCount > 0 && ` (${activeCount})`}
+      </Button>
+
+      <div
+        id="transaction_filters"
+        className={cn(
+          "grid-cols-2 gap-3 lg:grid lg:grid-cols-4",
+          open ? "grid" : "hidden",
+        )}
+      >
         <Field label="Account" htmlFor="filter_account">
           <Select
             id="filter_account"

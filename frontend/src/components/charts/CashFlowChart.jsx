@@ -104,10 +104,14 @@ export function CashFlowChart({ months, currency }) {
         </div>
 
         <div className="mt-2 flex">
-          {months.map((month) => (
+          {months.map((month, index) => (
             <span
               key={month.key}
-              className="flex-1 text-center text-xs text-muted-foreground"
+              className={cn(
+                "flex-1 text-center text-xs text-muted-foreground",
+                // Phones: label every other month, ending on the latest.
+                (months.length - 1 - index) % 2 === 1 && "max-sm:invisible",
+              )}
             >
               {month.label}
             </span>

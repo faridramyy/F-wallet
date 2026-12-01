@@ -1,7 +1,8 @@
-import { Pencil, Trash2, Undo2 } from "lucide-react";
+import { Menu } from "@base-ui/react/menu";
+import { MoreHorizontal, Pencil, Trash2, Undo2 } from "lucide-react";
 import { cn } from "cn";
 
-import { IconButton } from "../ui/icon-button";
+import { buttonVariants } from "../ui/button";
 import { formatCents, getTransactionTitle } from "../../lib/formatters";
 import { getTransactionKind } from "../../lib/transaction-kinds";
 
@@ -22,6 +23,22 @@ function getSubtitle(transaction) {
     ]
       .filter(Boolean)
       .join(" · ") || "Uncategorized"
+  );
+}
+
+function MenuItem({ icon: Icon, destructive = false, onClick, children }) {
+  return (
+    <Menu.Item
+      onClick={onClick}
+      className={cn(
+        "flex cursor-default items-center gap-2 rounded-md px-2 py-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground pointer-coarse:py-2.5",
+        destructive &&
+          "text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive",
+      )}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+      {children}
+    </Menu.Item>
   );
 }
 
@@ -74,30 +91,48 @@ export function TransactionItem({
       </div>
 
       {(canModify || canRefund) && (
-        <div className="flex shrink-0 items-center gap-1 border-l border-border pl-2">
-          {canRefund && (
-            <IconButton
-              icon={Undo2}
-              label="Refund"
-              onClick={() => onRefund(transaction)}
-            />
-          )}
-          {canModify && onEdit && (
-            <IconButton
-              icon={Pencil}
-              label="Edit transaction"
-              onClick={() => onEdit(transaction)}
-            />
-          )}
-          {canModify && onDelete && (
-            <IconButton
-              icon={Trash2}
-              tone="destructive"
-              label="Delete transaction"
-              onClick={() => onDelete(transaction)}
-            />
-          )}
-        </div>
+        <Menu.Root>
+          <Menu.Trigger
+            aria-label="Transaction actions"
+            title="Transaction actions"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon-sm" }),
+              "shrink-0 text-muted-foreground",
+            )}
+          >
+            <MoreHorizontal />
+          </Menu.Trigger>
+
+          <Menu.Portal>
+            <Menu.Positioner
+              className="z-50 outline-none"
+              sideOffset={4}
+              align="end"
+            >
+              <Menu.Popup className="min-w-40 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95">
+                {canRefund && (
+                  <MenuItem icon={Undo2} onClick={() => onRefund(transaction)}>
+                    Refund
+                  </MenuItem>
+                )}
+                {canModify && onEdit && (
+                  <MenuItem icon={Pencil} onClick={() => onEdit(transaction)}>
+                    Edit
+                  </MenuItem>
+                )}
+                {canModify && onDelete && (
+                  <MenuItem
+                    icon={Trash2}
+                    destructive
+                    onClick={() => onDelete(transaction)}
+                  >
+                    Delete
+                  </MenuItem>
+                )}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
       )}
     </div>
   );
