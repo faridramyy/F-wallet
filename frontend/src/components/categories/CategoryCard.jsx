@@ -9,11 +9,12 @@ import { cn } from "cn";
 
 import { IconButton } from "../ui/icon-button";
 import { UsageBar } from "../ui/usage-bar";
+import { formatCents } from "../../lib/formatters";
 
 // One category row. It has no border of its own: CategoryBlock groups a
 // parent and its sub-categories inside one bordered block.
-//   budget: { spentCents, limitCents } when the category has a budget this
-//           month; shown as a usage bar
+//   budget: this month's { spentCents, limitCents }. Expense categories show
+//           the amount spent, plus a usage bar when limitCents > 0
 export function CategoryCard({
   category,
   accountName,
@@ -69,7 +70,7 @@ export function CategoryCard({
           )}
         </div>
 
-        {budget && (
+        {budget?.limitCents > 0 && (
           <UsageBar
             className="mt-2 max-w-md"
             used={budget.spentCents / 100}
@@ -80,6 +81,16 @@ export function CategoryCard({
           />
         )}
       </div>
+
+      {!isIncome && budget && (
+        <p
+          className="shrink-0 text-sm font-semibold tabular-nums"
+          title="Spent this month"
+        >
+          {formatCents(budget.spentCents, currency)}
+          <span className="sr-only"> spent this month</span>
+        </p>
+      )}
 
       <div className="flex shrink-0 items-center gap-1">
         <IconButton
