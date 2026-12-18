@@ -47,8 +47,10 @@ export const cognitoAuthConfig = {
   // Renew tokens with the refresh token shortly before they expire.
   automaticSilentRenew: true,
 
+  // localStorage keeps the user signed in across tabs and browser restarts,
+  // until they sign out or the refresh token expires (set on the app client).
   userStore: new WebStorageStateStore({
-    store: window.sessionStorage,
+    store: window.localStorage,
   }),
 
   // Drop ?code=&state= from the URL once signed in.
