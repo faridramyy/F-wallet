@@ -14,6 +14,7 @@
     "build": "npm run build --workspace frontend",
     "lint": "npm run lint --workspace frontend",
     "start": "npm run start --workspace backend",
+    "migrate": "npm run migrate --workspace backend --",
     "format:frontend": "npx prettier frontend --write",
     "format:backend": "npx prettier backend --write"
   },

@@ -29,6 +29,31 @@ Region: **ca-central-1** (where the Cognito pool and DSQL cluster already are).
 **Roll back:** open an older successful Deploy run and choose _Re-run all
 jobs_. It deploys that run's commit again.
 
+## Database migrations
+
+Deploys do **not** change the database. Add a numbered file to
+`backend/src/database/migrations`, then run it yourself before approving the
+deploy. Never edit a file that has already been applied.
+
+Creating tables needs the DSQL `admin` user, so your AWS credentials need
+`dsql:DbConnectAdmin` on the cluster:
+
+```bash
+DB_USER=admin npm run migrate
+```
+
+The production database existed before this command. Run this **once** first,
+naming the last file already applied to it, so those files are recorded and not
+run again:
+
+```bash
+DB_USER=admin npm run migrate -- --baseline 003_grocery_prices.sql
+```
+
+If a migration fails, fix the cause and run it again: it continues from the
+statement that failed. Tables created by `admin` must also be granted to
+`f_wallet_app` (put the `GRANT` in the migration file).
+
 ---
 
 ## Current production setup
