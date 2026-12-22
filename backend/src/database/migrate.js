@@ -43,6 +43,22 @@ const waitForJob = async (runQuery, jobId) => {
   }
 };
 
+const listMigrations = async (directory) =>
+  (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
+
+// Files not fully applied yet. Read-only, so the app checks it at startup.
+export const getPendingMigrations = async ({
+  runQuery = query,
+  directory = MIGRATIONS_DIR,
+} = {}) => {
+  const { rows } = await runQuery(
+    "SELECT name FROM f_wallet.schema_migrations WHERE applied_at IS NOT NULL",
+  );
+  const applied = new Set(rows.map((row) => row.name));
+
+  return (await listMigrations(directory)).filter((name) => !applied.has(name));
+};
+
 const saveProgress = (runQuery, name, statementsDone, isComplete) =>
   runQuery(
     `INSERT INTO f_wallet.schema_migrations (name, statements_done, applied_at)
@@ -58,9 +74,7 @@ export const migrate = async ({
   runQuery = query,
   directory = MIGRATIONS_DIR,
 } = {}) => {
-  const files = (await readdir(directory))
-    .filter((name) => name.endsWith(".sql"))
-    .sort();
+  const files = await listMigrations(directory);
 
   if (baseline !== undefined && !files.includes(baseline)) {
     throw new Error(`No migration named "${baseline}".`);

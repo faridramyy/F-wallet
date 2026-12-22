@@ -1,6 +1,7 @@
 import app from "./app.js";
 import env from "./config/env.js";
 import { checkConnection, closePool } from "./database/db.js";
+import { getPendingMigrations } from "./database/migrate.js";
 import { warmUpAuth } from "./middleware/auth.js";
 import { deleteExpiredIdempotencyKeys } from "./middleware/idempotency.js";
 
@@ -17,6 +18,20 @@ const server = app.listen(env.port, () => {
     )
     .catch((error) => {
       console.error(`Database connection failed: ${error.message}`);
+    });
+
+  getPendingMigrations()
+    .then((pending) => {
+      if (pending.length > 0) {
+        console.warn(
+          `Database migrations not applied: ${pending.join(", ")}. Run: DB_USER=admin npm run migrate`,
+        );
+      }
+    })
+    .catch((error) => {
+      console.error(
+        `Could not check database migrations: ${error.message} (see "Database migrations" in docs/DEPLOYMENT.md)`,
+      );
     });
 
   warmUpAuth()

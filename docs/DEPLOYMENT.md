@@ -50,6 +50,9 @@ run again:
 DB_USER=admin npm run migrate -- --baseline 003_grocery_prices.sql
 ```
 
+The local backend (`npm run dev`) checks this history when it starts and warns
+about files that are not applied. The Lambda does not check.
+
 If a migration fails, fix the cause and run it again: it continues from the
 statement that failed. Tables created by `admin` must also be granted to
 `f_wallet_app` (put the `GRANT` in the migration file).
