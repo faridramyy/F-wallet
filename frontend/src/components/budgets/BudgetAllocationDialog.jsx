@@ -13,6 +13,7 @@ import {
   dollarsToCents,
   formatCents,
 } from "../../lib/formatters";
+import { allocationsBody, firstError } from "../../lib/validation";
 
 function getInitialAmounts(budget) {
   return Object.fromEntries(
@@ -80,6 +81,9 @@ function BudgetAllocationDialogContent({
         });
       }
     }
+
+    const problem = firstError(allocationsBody, { allocations });
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 

@@ -16,6 +16,7 @@ import {
   unitPriceCents,
   unitsForKind,
 } from "../../lib/groceries";
+import { LIMITS, firstError, priceBody } from "../../lib/validation";
 
 // Active items, plus the one already chosen if it has since been archived,
 // so an old price can still be edited.
@@ -130,25 +131,26 @@ function PriceDialogContent({
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!form.product_id) return toast.error("Choose a product.");
-    if (!form.store_id) return toast.error("Choose a store.");
-    if (!priceCents) return toast.error("Enter a valid price.");
-    if (!(quantity > 0)) return toast.error("Enter a valid package size.");
-    if (!form.observed_on) return toast.error("Choose a date.");
+    if (priceCents === null) return toast.error("Enter a valid price.");
+
+    const body = {
+      product_id: form.product_id,
+      store_id: form.store_id,
+      price_cents: priceCents,
+      package_quantity: quantity,
+      package_unit: form.package_unit,
+      is_sale: form.is_sale,
+      observed_on: form.observed_on,
+      notes: form.notes.trim() || null,
+    };
+
+    const problem = firstError(priceBody.create, body);
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 
     try {
-      await onSave({
-        product_id: form.product_id,
-        store_id: form.store_id,
-        price_cents: priceCents,
-        package_quantity: quantity,
-        package_unit: form.package_unit,
-        is_sale: form.is_sale,
-        observed_on: form.observed_on,
-        notes: form.notes.trim() || null,
-      });
+      await onSave(body);
 
       toast.success(isEditing ? "Price updated." : "Price logged.");
       onClose();
@@ -258,7 +260,7 @@ function PriceDialogContent({
       <Field label="Notes" htmlFor="price_notes">
         <Textarea
           {...bind("notes")}
-          maxLength={2000}
+          maxLength={LIMITS.notes}
           placeholder="Optional notes"
           rows={2}
         />

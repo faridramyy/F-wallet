@@ -6,6 +6,7 @@ import { Input } from "../ui/input";
 import { useNotifications } from "../providers/useNotifications";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { DATE_PRESETS } from "../../lib/date-ranges";
+import { LIMITS, budgetBody, firstError } from "../../lib/validation";
 
 function getInitialForm(budget) {
   const { from, to } = DATE_PRESETS.find((p) => p.id === "this-month").keys();
@@ -48,18 +49,19 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (form.end_date < form.start_date) {
-      return toast.error("The end date can't be before the start date.");
-    }
+    const body = {
+      start_date: form.start_date,
+      end_date: form.end_date,
+      name: form.name.trim() || null,
+    };
+
+    const problem = firstError(budgetBody.create, body);
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 
     try {
-      await onSave({
-        start_date: form.start_date,
-        end_date: form.end_date,
-        name: form.name.trim() || null,
-      });
+      await onSave(body);
 
       toast.success(isEditing ? "Budget updated." : "Budget created.");
       onClose();
@@ -96,7 +98,7 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
       <Field label="Budget name (optional)" htmlFor="budget_name">
         <Input
           {...bind("name")}
-          maxLength={100}
+          maxLength={LIMITS.name}
           placeholder="e.g. Household budget"
         />
       </Field>

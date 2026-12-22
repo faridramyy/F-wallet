@@ -1,39 +1,17 @@
 import { z } from "zod";
 
-const categoryFields = {
-  category_name: z.string().trim().min(1).max(100),
-
-  category_type: z.enum(["income", "expense"]),
-
-  parent_category_id: z.string().uuid().nullable().optional(),
-
-  default_account_id: z.string().uuid().nullable().optional(),
-
-  notes: z.string().nullable().optional(),
-};
+import { categoryBody } from "../../../../shared/validation.js";
 
 export const createCategorySchema = z.object({
-  body: z.object(categoryFields).strict(),
-
+  body: categoryBody.create,
   query: z.object({}),
-
   params: z.object({}),
 });
 
 export const updateCategorySchema = z.object({
-  body: z
-    .object(categoryFields)
-    .partial()
-    .strict()
-    .refine((data) => Object.keys(data).length > 0, {
-      message: "At least one category field must be provided",
-    }),
-
+  body: categoryBody.update,
   query: z.object({}),
-
-  params: z.object({
-    categoryId: z.string().uuid(),
-  }),
+  params: z.object({ categoryId: z.string().uuid() }),
 });
 
 export const categoryIdSchema = z.object({

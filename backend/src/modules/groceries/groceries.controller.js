@@ -4,7 +4,7 @@ import { query } from "../../database/db.js";
 import { conflictOnDuplicate, createError } from "../../utils/http-error.js";
 import { pickUpdate } from "../../utils/patch.js";
 import { upsertUser } from "../users/users.service.js";
-import { UNIT_KINDS, unitKindOf } from "./groceries.schema.js";
+import { UNIT_KINDS, unitKindOf } from "../../../../shared/validation.js";
 
 const storeColumns = `
   store_id,

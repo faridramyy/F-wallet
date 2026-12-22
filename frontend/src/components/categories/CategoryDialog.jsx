@@ -9,6 +9,7 @@ import { useNotifications } from "../providers/useNotifications";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { CATEGORY_TYPE_OPTIONS } from "../../lib/options";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
+import { LIMITS, categoryBody, firstError } from "../../lib/validation";
 
 function getInitialForm(category) {
   return {
@@ -66,20 +67,21 @@ function CategoryDialogContent({
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!form.category_name.trim()) {
-      return toast.error("Enter a category name.");
-    }
+    const body = {
+      category_name: form.category_name,
+      category_type: form.category_type,
+      parent_category_id: form.parent_category_id || null,
+      default_account_id: form.default_account_id || null,
+      notes: form.notes.trim() || null,
+    };
+
+    const problem = firstError(categoryBody.create, body);
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 
     try {
-      await onSave({
-        category_name: form.category_name.trim(),
-        category_type: form.category_type,
-        parent_category_id: form.parent_category_id || null,
-        default_account_id: form.default_account_id || null,
-        notes: form.notes.trim() || null,
-      });
+      await onSave(body);
 
       toast.success(isEditing ? "Category updated." : "Category created.");
       onClose();
@@ -101,7 +103,7 @@ function CategoryDialogContent({
       <Field label="Category name" htmlFor="category_name">
         <Input
           {...bind("category_name")}
-          maxLength={100}
+          maxLength={LIMITS.name}
           placeholder="e.g. Groceries"
           autoFocus
         />

@@ -16,6 +16,7 @@ import {
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { todayKey } from "../../lib/date-ranges";
 import { accountOptions } from "../../lib/select-options";
+import { LIMITS, firstError, refundBody } from "../../lib/validation";
 
 // Most this refund can be: what is left on the expense, plus this refund's
 // own amount when editing it. null when the expense is not loaded.
@@ -70,16 +71,13 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
 
     const amountCents = dollarsToCents(form.amount);
 
-    if (amountCents === null || amountCents <= 0) {
+    if (amountCents === null) {
       return toast.error("Enter a valid amount, for example 12.50.");
     }
     if (maxCents !== null && amountCents > maxCents) {
       return toast.error(
         `You can refund at most ${formatCents(maxCents, currency)}.`,
       );
-    }
-    if (!form.account_id) {
-      return toast.error("Choose the account the money went back to.");
     }
 
     const payload = {
@@ -112,6 +110,12 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
         return;
       }
     }
+
+    const problem = firstError(
+      isEditing ? refundBody.update : refundBody.create,
+      body,
+    );
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 
@@ -208,7 +212,7 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
       <Field label="Description" htmlFor="refund_description">
         <Input
           id="refund_description"
-          maxLength={255}
+          maxLength={LIMITS.description}
           value={form.description}
           onChange={(event) => updateField({ description: event.target.value })}
           placeholder="e.g. Returned the shoes"
@@ -218,6 +222,7 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
       <Field label="Notes" htmlFor="refund_notes">
         <Textarea
           id="refund_notes"
+          maxLength={LIMITS.notes}
           rows={2}
           value={form.notes}
           onChange={(event) => updateField({ notes: event.target.value })}

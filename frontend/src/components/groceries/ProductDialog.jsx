@@ -8,6 +8,7 @@ import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { UNIT_KINDS } from "../../lib/groceries";
+import { LIMITS, firstError, productBody } from "../../lib/validation";
 
 const KIND_OPTIONS = UNIT_KINDS.map((kind) => ({
   value: kind.value,
@@ -52,18 +53,20 @@ function ProductDialogContent({ product, onClose, onSave }) {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const productName = form.product_name.trim();
-    if (!productName) return toast.error("Enter a product name.");
+    const body = {
+      product_name: form.product_name,
+      brand: form.brand.trim() || null,
+      unit_kind: form.unit_kind,
+      notes: form.notes.trim() || null,
+    };
+
+    const problem = firstError(productBody.create, body);
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 
     try {
-      await onSave({
-        product_name: productName,
-        brand: form.brand.trim() || null,
-        unit_kind: form.unit_kind,
-        notes: form.notes.trim() || null,
-      });
+      await onSave(body);
 
       toast.success(isEditing ? "Product updated." : "Product added.");
       onClose();
@@ -86,7 +89,7 @@ function ProductDialogContent({ product, onClose, onSave }) {
       <Field label="Product name" htmlFor="product_product_name">
         <Input
           {...bind("product_name")}
-          maxLength={150}
+          maxLength={LIMITS.productName}
           placeholder="e.g. 2% milk"
           autoFocus
         />
@@ -95,7 +98,7 @@ function ProductDialogContent({ product, onClose, onSave }) {
       <Field label="Brand" htmlFor="product_brand">
         <Input
           {...bind("brand")}
-          maxLength={100}
+          maxLength={LIMITS.name}
           placeholder="Optional, e.g. Natrel"
         />
       </Field>
@@ -116,7 +119,7 @@ function ProductDialogContent({ product, onClose, onSave }) {
       <Field label="Notes" htmlFor="product_notes">
         <Textarea
           {...bind("notes")}
-          maxLength={2000}
+          maxLength={LIMITS.notes}
           placeholder="Optional notes"
           rows={3}
         />

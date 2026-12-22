@@ -6,6 +6,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
+import { LIMITS, firstError, storeBody } from "../../lib/validation";
 
 function StoreDialogContent({ store, onClose, onSave }) {
   const { toast, confirm } = useNotifications();
@@ -41,17 +42,19 @@ function StoreDialogContent({ store, onClose, onSave }) {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const storeName = form.store_name.trim();
-    if (!storeName) return toast.error("Enter a store name.");
+    const body = {
+      store_name: form.store_name,
+      location: form.location.trim() || null,
+      notes: form.notes.trim() || null,
+    };
+
+    const problem = firstError(storeBody.create, body);
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 
     try {
-      await onSave({
-        store_name: storeName,
-        location: form.location.trim() || null,
-        notes: form.notes.trim() || null,
-      });
+      await onSave(body);
 
       toast.success(isEditing ? "Store updated." : "Store added.");
       onClose();
@@ -74,7 +77,7 @@ function StoreDialogContent({ store, onClose, onSave }) {
       <Field label="Store name" htmlFor="store_store_name">
         <Input
           {...bind("store_name")}
-          maxLength={100}
+          maxLength={LIMITS.name}
           placeholder="e.g. No Frills"
           autoFocus
         />
@@ -83,7 +86,7 @@ function StoreDialogContent({ store, onClose, onSave }) {
       <Field label="Location" htmlFor="store_location">
         <Input
           {...bind("location")}
-          maxLength={150}
+          maxLength={LIMITS.location}
           placeholder="Optional, e.g. Queen St W"
         />
       </Field>
@@ -91,7 +94,7 @@ function StoreDialogContent({ store, onClose, onSave }) {
       <Field label="Notes" htmlFor="store_notes">
         <Textarea
           {...bind("notes")}
-          maxLength={2000}
+          maxLength={LIMITS.notes}
           placeholder="Optional notes"
           rows={3}
         />

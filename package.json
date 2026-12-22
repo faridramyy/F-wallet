@@ -13,10 +13,11 @@
     "dev:backend": "npm run dev --workspace backend",
     "build": "npm run build --workspace frontend",
     "lint": "npm run lint --workspace frontend",
+    "test": "node --test",
     "start": "npm run start --workspace backend",
     "migrate": "npm run migrate --workspace backend --",
     "format:frontend": "npx prettier frontend --write",
-    "format:backend": "npx prettier backend --write"
+    "format:backend": "npx prettier backend shared --write"
   },
   "repository": {
     "type": "git",

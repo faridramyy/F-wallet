@@ -5,6 +5,7 @@
 // same milk can be compared directly.
 
 import { formatCents } from "./formatters";
+import { PACKAGE_UNITS as UNIT_VALUES, unitKindOf } from "./validation";
 
 export const UNIT_KINDS = [
   { value: "weight", label: "Weight", base: "kg", per: "/kg" },
@@ -13,15 +14,21 @@ export const UNIT_KINDS = [
 ];
 
 // toBase: how many base units (kg, L or items) one of this unit is.
-export const PACKAGE_UNITS = [
-  { value: "g", label: "g", kind: "weight", toBase: 0.001 },
-  { value: "kg", label: "kg", kind: "weight", toBase: 1 },
-  { value: "lb", label: "lb", kind: "weight", toBase: 0.45359237 },
-  { value: "oz", label: "oz", kind: "weight", toBase: 0.028349523125 },
-  { value: "ml", label: "ml", kind: "volume", toBase: 0.001 },
-  { value: "l", label: "L", kind: "volume", toBase: 1 },
-  { value: "each", label: "each", kind: "count", toBase: 1 },
-];
+const UNIT_DETAILS = {
+  g: { label: "g", toBase: 0.001 },
+  kg: { label: "kg", toBase: 1 },
+  lb: { label: "lb", toBase: 0.45359237 },
+  oz: { label: "oz", toBase: 0.028349523125 },
+  ml: { label: "ml", toBase: 0.001 },
+  l: { label: "L", toBase: 1 },
+  each: { label: "each", toBase: 1 },
+};
+
+export const PACKAGE_UNITS = UNIT_VALUES.map((value) => ({
+  value,
+  kind: unitKindOf(value),
+  ...UNIT_DETAILS[value],
+}));
 
 export const getUnitKind = (value) =>
   UNIT_KINDS.find((kind) => kind.value === value) ?? UNIT_KINDS[2];

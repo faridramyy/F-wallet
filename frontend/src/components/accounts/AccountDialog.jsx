@@ -10,6 +10,7 @@ import { centsToInput, dollarsToCents } from "../../lib/formatters";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { ACCOUNT_TYPES } from "../../lib/accounts";
 import { CURRENCY_OPTIONS } from "../../lib/options";
+import { LIMITS, accountBody, firstError } from "../../lib/validation";
 
 const optionalNumber = (value) => (value == null ? "" : String(value));
 
@@ -86,14 +87,12 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const accountName = form.account_name.trim();
     const openingBalanceCents = signedDollarsToCents(form.opening_balance);
     const creditLimitCents =
       isCreditCard && form.credit_limit !== ""
         ? dollarsToCents(form.credit_limit)
         : null;
 
-    if (!accountName) return toast.error("Enter an account name.");
     if (openingBalanceCents === null) {
       return toast.error("Enter a valid opening balance.");
     }
@@ -103,24 +102,29 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
 
     const creditCardValue = (value) => (isCreditCard && value ? value : null);
 
+    const body = {
+      account_name: form.account_name,
+      account_type: form.account_type,
+      institution_name: form.institution_name.trim() || null,
+      currency: form.currency,
+      opening_balance_cents: openingBalanceCents,
+      credit_limit_cents: creditLimitCents,
+      card_last_four: creditCardValue(form.card_last_four.trim()),
+      statement_closing_day: creditCardValue(
+        Number(form.statement_closing_day),
+      ),
+      payment_due_day: creditCardValue(Number(form.payment_due_day)),
+      include_in_net_worth: form.include_in_net_worth,
+      notes: form.notes.trim() || null,
+    };
+
+    const problem = firstError(accountBody.create, body);
+    if (problem) return toast.error(problem);
+
     setSaving(true);
 
     try {
-      await onSave({
-        account_name: accountName,
-        account_type: form.account_type,
-        institution_name: form.institution_name.trim() || null,
-        currency: form.currency,
-        opening_balance_cents: openingBalanceCents,
-        credit_limit_cents: creditLimitCents,
-        card_last_four: creditCardValue(form.card_last_four.trim()),
-        statement_closing_day: creditCardValue(
-          Number(form.statement_closing_day),
-        ),
-        payment_due_day: creditCardValue(Number(form.payment_due_day)),
-        include_in_net_worth: form.include_in_net_worth,
-        notes: form.notes.trim() || null,
-      });
+      await onSave(body);
 
       toast.success(isEditing ? "Account updated." : "Account created.");
       onClose();
@@ -143,7 +147,7 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
       <Field label="Account name" htmlFor="account_name">
         <Input
           {...bind("account_name")}
-          maxLength={100}
+          maxLength={LIMITS.name}
           placeholder="e.g. Everyday Checking"
           autoFocus
         />
@@ -162,7 +166,7 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
       <Field label="Financial institution" htmlFor="institution_name">
         <Input
           {...bind("institution_name")}
-          maxLength={100}
+          maxLength={LIMITS.name}
           placeholder="e.g. TD Canada Trust"
         />
       </Field>
@@ -227,8 +231,7 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
               <Input
                 {...bind("statement_closing_day")}
                 type="number"
-                min="1"
-                max="31"
+                {...LIMITS.dayOfMonth}
                 placeholder="18"
               />
             </Field>
@@ -237,8 +240,7 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
               <Input
                 {...bind("payment_due_day")}
                 type="number"
-                min="1"
-                max="31"
+                {...LIMITS.dayOfMonth}
                 placeholder="9"
               />
             </Field>
@@ -249,7 +251,7 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
       <Field label="Notes" htmlFor="notes">
         <Textarea
           {...bind("notes")}
-          maxLength={2000}
+          maxLength={LIMITS.notes}
           placeholder="Optional notes"
           rows={3}
         />

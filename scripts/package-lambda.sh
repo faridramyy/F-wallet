@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/lambda.zip for the API Lambda: backend/src plus the backend's
+# Builds build/lambda.zip for the API Lambda: backend/src, shared, and the backend's
 # production dependencies (versions from package-lock.json).
 #
 #   ./scripts/package-lambda.sh
@@ -21,6 +21,7 @@ cp package.json package-lock.json "$STAGE/"
 cp backend/package.json "$STAGE/backend/"
 cp frontend/package.json "$STAGE/frontend/"
 cp -R backend/src "$STAGE/backend/src"
+cp -R shared "$STAGE/shared"
 
 (
   cd "$STAGE"
@@ -33,7 +34,7 @@ cp -R backend/src "$STAGE/backend/src"
 find "$STAGE/node_modules" -maxdepth 2 -type l -delete
 find "$STAGE/node_modules" -maxdepth 1 -type d -empty -delete
 rm -rf "$STAGE/frontend" "$STAGE/package.json" "$STAGE/package-lock.json" \
-  "$STAGE/backend/src/database/migrations"
+  "$STAGE/backend/src/database/migrations" "$STAGE"/shared/*.test.js
 
 (cd "$STAGE" && zip -qr "../$(basename "$ZIP")" .)
 

@@ -20,6 +20,12 @@ import { getCognitoLogoutUrl } from "../lib/authConfig";
 import { hasChanges } from "../lib/dialogs";
 import { CURRENCY_OPTIONS } from "../lib/options";
 import { getDisplayName } from "../lib/user";
+import {
+  DATE_FORMATS,
+  LIMITS,
+  firstError,
+  settingsBody,
+} from "../lib/validation";
 
 const NOTIFICATIONS = [
   {
@@ -65,9 +71,10 @@ const TIMEZONE_OPTIONS = [
   "Asia/Tokyo",
 ].map((zone) => ({ value: zone, label: zone.replace("_", " ") }));
 
-const DATE_FORMAT_OPTIONS = ["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"].map(
-  (format) => ({ value: format, label: format }),
-);
+const DATE_FORMAT_OPTIONS = DATE_FORMATS.map((format) => ({
+  value: format,
+  label: format,
+}));
 
 // Fields the API manages itself; never sent back in a PATCH.
 const READ_ONLY_FIELDS = new Set(["created_at", "updated_at"]);
@@ -154,12 +161,15 @@ export function SettingsPage({
   }
 
   async function handleSave() {
+    const updates = Object.fromEntries(
+      Object.entries(settings).filter(([key]) => !READ_ONLY_FIELDS.has(key)),
+    );
+    const problem = firstError(settingsBody, updates);
+    if (problem) return toast.error(problem);
+
     setSaving(true);
 
     try {
-      const updates = Object.fromEntries(
-        Object.entries(settings).filter(([key]) => !READ_ONLY_FIELDS.has(key)),
-      );
       const { data } = await createApi(auth).patch("/settings", updates);
 
       setSettings(data.settings);
@@ -270,13 +280,18 @@ export function SettingsPage({
             <Input
               id="recurring_generation_window_days"
               type="number"
-              min="1"
-              max="90"
+              {...LIMITS.recurringWindowDays}
               value={settings.recurring_generation_window_days}
               onChange={(event) =>
                 updateSetting(
                   "recurring_generation_window_days",
-                  Math.min(90, Math.max(1, Number(event.target.value))),
+                  Math.min(
+                    LIMITS.recurringWindowDays.max,
+                    Math.max(
+                      LIMITS.recurringWindowDays.min,
+                      Number(event.target.value),
+                    ),
+                  ),
                 )
               }
               className="pr-12 tabular-nums"

@@ -23,6 +23,12 @@ import {
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { todayKey } from "../../lib/date-ranges";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
+import {
+  LIMITS,
+  firstError,
+  transactionBody,
+  transferBody,
+} from "../../lib/validation";
 
 const TYPE_TABS = {
   expense: { value: "expense", label: "Expense", icon: ArrowUpRight },
@@ -201,18 +207,8 @@ function AddTransactionDialogContent({
 
     const amountCents = dollarsToCents(form.amount);
 
-    if (amountCents === null || amountCents <= 0) {
+    if (amountCents === null) {
       return toast.error("Enter a valid amount, for example 12.50.");
-    }
-    if (!form.account_id) {
-      return toast.error(
-        isTransfer
-          ? "Choose the account to move money from."
-          : "Choose an account.",
-      );
-    }
-    if (isTransfer && !form.to_account_id) {
-      return toast.error("Choose the account to move money to.");
     }
 
     let body = toPayload(form, amountCents);
@@ -231,6 +227,10 @@ function AddTransactionDialogContent({
         return;
       }
     }
+
+    const rules = isTransfer ? transferBody : transactionBody;
+    const problem = firstError(isEditing ? rules.update : rules.create, body);
+    if (problem) return toast.error(problem);
 
     setSaving(true);
 
@@ -372,7 +372,7 @@ function AddTransactionDialogContent({
           <Field label="Merchant" htmlFor="merchant">
             <Input
               id="merchant"
-              maxLength={150}
+              maxLength={LIMITS.merchant}
               value={form.merchant}
               onChange={(event) =>
                 updateField({ merchant: event.target.value })
@@ -384,7 +384,7 @@ function AddTransactionDialogContent({
           <Field label="Description" htmlFor="description">
             <Input
               id="description"
-              maxLength={255}
+              maxLength={LIMITS.description}
               value={form.description}
               onChange={(event) =>
                 updateField({ description: event.target.value })
@@ -399,7 +399,7 @@ function AddTransactionDialogContent({
         <Field label="Description" htmlFor="description">
           <Input
             id="description"
-            maxLength={255}
+            maxLength={LIMITS.description}
             value={form.description}
             onChange={(event) =>
               updateField({ description: event.target.value })
@@ -413,6 +413,7 @@ function AddTransactionDialogContent({
         <Field label="Notes" htmlFor="notes">
           <Textarea
             id="notes"
+            maxLength={LIMITS.notes}
             rows={2}
             value={form.notes}
             onChange={(event) => updateField({ notes: event.target.value })}

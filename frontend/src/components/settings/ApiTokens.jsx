@@ -23,14 +23,21 @@ import { createApi } from "../../lib/api";
 import { formatTimestamp } from "../../lib/formatters";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
 import { buildShortcutPrompt } from "../../lib/shortcut-prompt";
+import {
+  LIMITS,
+  TOKEN_LIFETIMES_DAYS,
+  apiTokenBody,
+  firstError,
+} from "../../lib/validation";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 // Values are strings for the Select; "" means the token never expires.
 const EXPIRY_OPTIONS = [
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-  { value: "365", label: "1 year" },
+  ...TOKEN_LIFETIMES_DAYS.map((days) => ({
+    value: String(days),
+    label: days === 365 ? "1 year" : `${days} days`,
+  })),
   { value: "", label: "Never" },
 ];
 
@@ -139,13 +146,18 @@ function CreateTokenDialog({ onClose, onCreated }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
+
+    const body = {
+      token_name: name,
+      expires_in_days: expiry ? Number(expiry) : null,
+    };
+    const problem = firstError(apiTokenBody, body);
+    if (problem) return toast.error(problem);
+
     setSaving(true);
 
     try {
-      const { data } = await createApi(auth).post("/api-tokens", {
-        token_name: name.trim(),
-        expires_in_days: expiry ? Number(expiry) : null,
-      });
+      const { data } = await createApi(auth).post("/api-tokens", body);
       onCreated(data);
     } catch (requestError) {
       toast.error(requestError.message || "Couldn't create the token.");
@@ -167,7 +179,7 @@ function CreateTokenDialog({ onClose, onCreated }) {
         <Input
           id="token_name"
           value={name}
-          maxLength={100}
+          maxLength={LIMITS.name}
           placeholder="iPhone Shortcut"
           autoFocus
           onChange={(event) => setName(event.target.value)}
