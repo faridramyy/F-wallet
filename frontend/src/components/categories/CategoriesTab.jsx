@@ -19,6 +19,7 @@ import {
   expenseCentsByCategory,
   getMonthBudget,
   getMonthContext,
+  inDateRange,
 } from "../../lib/analytics";
 import {
   buildCategoryTree,
@@ -54,17 +55,20 @@ export function CategoriesTab({ section, onSectionChange }) {
   // Top-level categories of the chosen type, each with its sub-categories.
   const tree = buildCategoryTree(categories, filter);
 
-  // This month's budget use per budgeted category: { spentCents, limitCents }.
   const { current } = getMonthContext();
-  const spent = expenseCentsByCategory(transactions, current.key);
-  // This month's budget use; a parent's bar includes its sub-categories.
+  const { allocations, from, to } = getMonthBudget(
+    budgets,
+    current.year,
+    current.month,
+  );
+  const spent = expenseCentsByCategory(inDateRange(transactions, from, to));
+  // The current budget's use (this month's spending without a budget);
+  // a parent's bar includes its sub-categories.
   const limits = Object.fromEntries(
-    getMonthBudget(budgets, current.year, current.month).allocations.map(
-      (allocation) => [
-        allocation.category_id,
-        Number(allocation.allocated_cents ?? 0),
-      ],
-    ),
+    allocations.map((allocation) => [
+      allocation.category_id,
+      Number(allocation.allocated_cents ?? 0),
+    ]),
   );
   const budgetUsage = rollUpBudgetUsage(tree, spent, limits);
 

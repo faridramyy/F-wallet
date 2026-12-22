@@ -6,21 +6,6 @@ export const CURRENCY_OPTIONS = [
   { value: "EGP", label: "EGP — Egyptian Pound" },
 ];
 
-export const MONTH_OPTIONS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-].map((label, index) => ({ value: String(index + 1), label }));
-
 export const CATEGORY_TYPE_OPTIONS = [
   { value: "expense", label: "Expense" },
   { value: "income", label: "Income" },

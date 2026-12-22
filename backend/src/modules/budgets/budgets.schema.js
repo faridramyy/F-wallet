@@ -1,12 +1,23 @@
 import { z } from "zod";
 
-const budgetFields = {
-  budget_year: z.number().int().min(2000).max(9999),
+import { dateString } from "../transactions/transactions.schema.js";
 
-  budget_month: z.number().int().min(1).max(12),
+const budgetFields = {
+  start_date: dateString,
+
+  end_date: dateString,
 
   name: z.string().trim().max(100).nullable().optional(),
 };
+
+const endsAfterStart = [
+  (data) =>
+    !data.start_date || !data.end_date || data.end_date >= data.start_date,
+  {
+    path: ["end_date"],
+    message: "The end date can't be before the start date",
+  },
+];
 
 const allocationSchema = z
   .object({
@@ -29,7 +40,10 @@ export const listBudgetsSchema = z.object({
 });
 
 export const createBudgetSchema = z.object({
-  body: z.object(budgetFields).strict(),
+  body: z
+    .object(budgetFields)
+    .strict()
+    .refine(...endsAfterStart),
 
   query: z.object({}),
 
@@ -43,7 +57,11 @@ export const updateBudgetSchema = z.object({
     .strict()
     .refine((data) => Object.keys(data).length > 0, {
       message: "At least one budget field must be provided",
-    }),
+    })
+    .refine((data) => !data.start_date === !data.end_date, {
+      message: "Send start_date and end_date together",
+    })
+    .refine(...endsAfterStart),
 
   query: z.object({}),
 

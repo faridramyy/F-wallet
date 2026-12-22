@@ -1,29 +1,48 @@
 import { randomUUID } from "node:crypto";
 import { query, transaction } from "../../database/db.js";
-import { conflictOnDuplicate, createError } from "../../utils/http-error.js";
+import { createError } from "../../utils/http-error.js";
 import { upsertUser } from "../users/users.service.js";
 
 const budgetColumns = `
   budget_id,
-  budget_year,
-  budget_month,
+  start_date::text AS start_date,
+  end_date::text AS end_date,
   name,
   created_at,
   updated_at
 `;
 
-// A duplicate name/position/month becomes a 409 instead of a 500.
-const handleControllerError = conflictOnDuplicate(
-  "A budget already exists for this month and year.",
-);
+// Budgets can't overlap, so every day belongs to at most one budget.
+// shortcut: two simultaneous requests could both pass, add a lock if that matters.
+const assertNoOverlap = async (userId, startDate, endDate, budgetId = null) => {
+  const { rowCount } = await query(
+    `
+      SELECT 1
+      FROM f_wallet.budgets
+      WHERE user_id = $1
+        AND start_date <= $3::date
+        AND end_date >= $2::date
+        AND ($4::uuid IS NULL OR budget_id <> $4::uuid)
+      LIMIT 1
+    `,
+    [userId, startDate, endDate, budgetId],
+  );
+
+  if (rowCount > 0) {
+    throw createError(
+      "Another budget already covers some of these dates.",
+      409,
+    );
+  }
+};
 
 const getBudgetWithAllocations = async (client, userId, budgetId) => {
   const result = await client.query(
     `
       SELECT
         b.budget_id,
-        b.budget_year,
-        b.budget_month,
+        b.start_date::text AS start_date,
+        b.end_date::text AS end_date,
         b.name,
         b.created_at,
         b.updated_at,
@@ -66,8 +85,8 @@ const getBudgetWithAllocations = async (client, userId, budgetId) => {
 
   return {
     budget_id: firstRow.budget_id,
-    budget_year: firstRow.budget_year,
-    budget_month: firstRow.budget_month,
+    start_date: firstRow.start_date,
+    end_date: firstRow.end_date,
     name: firstRow.name,
     created_at: firstRow.created_at,
     updated_at: firstRow.updated_at,
@@ -76,22 +95,22 @@ const getBudgetWithAllocations = async (client, userId, budgetId) => {
 };
 
 // Shared by GET /api/v1/budgets and GET /api/v1/bootstrap.
-// Returns every budget (optionally for one year) with its allocations.
+// Returns every budget (optionally only those touching one year) with its allocations.
 export const fetchBudgets = async (userId, year) => {
   const params = [userId];
   let yearCondition = "";
 
   if (year !== undefined) {
-    params.push(year);
-    yearCondition = "AND b.budget_year = $2";
+    params.push(`${year}-01-01`, `${year}-12-31`);
+    yearCondition = "AND b.end_date >= $2::date AND b.start_date <= $3::date";
   }
 
   const result = await query(
     `
       SELECT
         b.budget_id,
-        b.budget_year,
-        b.budget_month,
+        b.start_date::text AS start_date,
+        b.end_date::text AS end_date,
         b.name,
         b.created_at,
         b.updated_at,
@@ -111,8 +130,7 @@ export const fetchBudgets = async (userId, year) => {
       WHERE b.user_id = $1
         ${yearCondition}
       ORDER BY
-        b.budget_year DESC,
-        b.budget_month DESC,
+        b.start_date DESC,
         c.category_name ASC
     `,
     params,
@@ -124,8 +142,8 @@ export const fetchBudgets = async (userId, year) => {
     if (!budgetsMap.has(row.budget_id)) {
       budgetsMap.set(row.budget_id, {
         budget_id: row.budget_id,
-        budget_year: row.budget_year,
-        budget_month: row.budget_month,
+        start_date: row.start_date,
+        end_date: row.end_date,
         name: row.name,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -191,9 +209,10 @@ export const getBudget = async (req, res, next) => {
 // POST /api/v1/budgets
 export const createBudget = async (req, res, next) => {
   try {
-    const { budget_year, budget_month, name } = req.validated.body;
+    const { start_date, end_date, name } = req.validated.body;
 
     await upsertUser(req.user);
+    await assertNoOverlap(req.user.sub, start_date, end_date);
 
     const budgetId = randomUUID();
 
@@ -202,14 +221,14 @@ export const createBudget = async (req, res, next) => {
         INSERT INTO f_wallet.budgets (
           budget_id,
           user_id,
-          budget_year,
-          budget_month,
+          start_date,
+          end_date,
           name
         )
         VALUES ($1, $2, $3, $4, $5)
         RETURNING ${budgetColumns}
       `,
-      [budgetId, req.user.sub, budget_year, budget_month, name ?? null],
+      [budgetId, req.user.sub, start_date, end_date, name ?? null],
     );
 
     res.status(201).json({
@@ -222,7 +241,7 @@ export const createBudget = async (req, res, next) => {
       },
     });
   } catch (error) {
-    handleControllerError(error, next);
+    next(error);
   }
 };
 
@@ -232,7 +251,16 @@ export const updateBudget = async (req, res, next) => {
     const { budgetId } = req.validated.params;
     const updates = req.validated.body;
 
-    const allowedFields = ["budget_year", "budget_month", "name"];
+    const allowedFields = ["start_date", "end_date", "name"];
+
+    if (updates.start_date) {
+      await assertNoOverlap(
+        req.user.sub,
+        updates.start_date,
+        updates.end_date,
+        budgetId,
+      );
+    }
 
     const assignments = [];
     const values = [budgetId, req.user.sub];
@@ -272,7 +300,7 @@ export const updateBudget = async (req, res, next) => {
       data: { budget },
     });
   } catch (error) {
-    handleControllerError(error, next);
+    next(error);
   }
 };
 
@@ -365,11 +393,7 @@ export const replaceBudgetAllocations = async (req, res, next) => {
       data: { budget },
     });
   } catch (error) {
-    if (error.statusCode) {
-      return next(error);
-    }
-
-    handleControllerError(error, next);
+    next(error);
   }
 };
 
@@ -417,10 +441,6 @@ export const deleteBudget = async (req, res, next) => {
       message: "Budget deleted successfully.",
     });
   } catch (error) {
-    if (error.statusCode) {
-      return next(error);
-    }
-
-    handleControllerError(error, next);
+    next(error);
   }
 };

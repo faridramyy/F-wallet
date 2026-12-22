@@ -18,7 +18,7 @@ export const createError = (message, statusCode, code, details) => {
 // Postgres code 23505 becomes a 409 with `message`; anything else goes on to
 // the central error handler.
 //
-//   const handleError = conflictOnDuplicate("A budget already exists for this month.");
+//   const handleError = conflictOnDuplicate("A store with this name already exists.");
 //   ... catch (error) { handleError(error, next); }
 export const conflictOnDuplicate = (message) => (error, next) => {
   if (error.code === "23505") {

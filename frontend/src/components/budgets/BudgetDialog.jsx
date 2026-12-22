@@ -3,18 +3,16 @@ import { useState } from "react";
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
-import { Select } from "../ui/select";
 import { useNotifications } from "../providers/useNotifications";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
-import { getMonthContext } from "../../lib/analytics";
-import { MONTH_OPTIONS } from "../../lib/options";
+import { DATE_PRESETS } from "../../lib/date-ranges";
 
 function getInitialForm(budget) {
-  const { year, month } = getMonthContext().current;
+  const { from, to } = DATE_PRESETS.find((p) => p.id === "this-month").keys();
 
   return {
-    budget_year: String(budget?.budget_year ?? year),
-    budget_month: String(budget?.budget_month ?? month),
+    start_date: budget?.start_date ?? from,
+    end_date: budget?.end_date ?? to,
     name: budget?.name ?? "",
   };
 }
@@ -50,23 +48,16 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    const year = Number(form.budget_year);
-    const month = Number(form.budget_month);
-
-    if (!Number.isInteger(year) || year < 2000 || year > 9999) {
-      return toast.error("Enter a valid year between 2000 and 9999.");
-    }
-
-    if (!Number.isInteger(month) || month < 1 || month > 12) {
-      return toast.error("Select a valid month.");
+    if (form.end_date < form.start_date) {
+      return toast.error("The end date can't be before the start date.");
     }
 
     setSaving(true);
 
     try {
       await onSave({
-        budget_year: year,
-        budget_month: month,
+        start_date: form.start_date,
+        end_date: form.end_date,
         name: form.name.trim() || null,
       });
 
@@ -80,31 +71,23 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
 
   return (
     <FormDialog
-      title={isEditing ? "Edit budget" : "Create monthly budget"}
-      description="Set up a budget for a specific month."
+      title={isEditing ? "Edit budget" : "Create budget"}
+      description="Choose the dates this budget covers."
       onClose={handleClose}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Create budget"}
       saving={saving}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Month" htmlFor="budget_budget_month">
-          <Select
-            id="budget_budget_month"
-            value={form.budget_month}
-            options={MONTH_OPTIONS}
-            onValueChange={(value) =>
-              setForm((current) => ({ ...current, budget_month: value }))
-            }
-          />
+        <Field label="Start date" htmlFor="budget_start_date">
+          <Input {...bind("start_date")} type="date" required />
         </Field>
 
-        <Field label="Year" htmlFor="budget_budget_year">
+        <Field label="End date" htmlFor="budget_end_date">
           <Input
-            {...bind("budget_year")}
-            type="number"
-            min="2000"
-            max="9999"
+            {...bind("end_date")}
+            type="date"
+            min={form.start_date}
             required
           />
         </Field>
@@ -114,7 +97,7 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
         <Input
           {...bind("name")}
           maxLength={100}
-          placeholder="e.g. Monthly household budget"
+          placeholder="e.g. Household budget"
         />
       </Field>
     </FormDialog>

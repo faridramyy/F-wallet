@@ -238,13 +238,25 @@ export function niceScale(value, tickCount = 4) {
   };
 }
 
-// A month's budget and its active expense-category allocations.
+// The budget for a month: the one covering today for the current month, the
+// first one touching the month otherwise. `from` and `to` are the dates it
+// covers, or the whole month without a budget.
+//   allocations: its active expense-category allocations
 //   totalCents: what was budgeted across those categories (0 without a budget)
 export function getMonthBudget(budgets, year, month) {
+  const { current, today, days, isCurrent } = getSelectedMonthContext(
+    year,
+    month,
+  );
+  const first = `${current.key}-01`;
+  const last = `${current.key}-${pad(days)}`;
+  const todayDate = `${current.key}-${pad(today)}`;
+  const [from, to] = isCurrent ? [todayDate, todayDate] : [first, last];
+
   const budget =
-    budgets.find(
-      (b) => Number(b.budget_year) === year && Number(b.budget_month) === month,
-    ) ?? null;
+    budgets
+      .filter((b) => b.start_date <= to && b.end_date >= from)
+      .sort((a, b) => a.start_date.localeCompare(b.start_date))[0] ?? null;
 
   const allocations = (budget?.allocations ?? []).filter(
     (a) => a.category_type === "expense" && !a.category_is_archived,
@@ -252,6 +264,8 @@ export function getMonthBudget(budgets, year, month) {
 
   return {
     budget,
+    from: budget?.start_date ?? first,
+    to: budget?.end_date ?? last,
     allocations,
     totalCents: allocations.reduce(
       (sum, a) => sum + Number(a.allocated_cents ?? 0),
@@ -260,13 +274,19 @@ export function getMonthBudget(budgets, year, month) {
   };
 }
 
-// Spending (expenses minus refunds) per category id in a "YYYY-MM" month,
-// with no folding, unlike spendingByCategory. Uncategorized is left out.
-export function expenseCentsByCategory(transactions, key) {
+// The transactions dated from `from` to `to` ("YYYY-MM-DD", both included).
+export const inDateRange = (transactions, from, to) =>
+  transactions.filter(
+    (t) => t.transaction_date >= from && t.transaction_date <= to,
+  );
+
+// Spending (expenses minus refunds) per category id, with no folding,
+// unlike spendingByCategory. Uncategorized is left out.
+export function expenseCentsByCategory(transactions) {
   const spending = {};
 
   for (const t of transactions) {
-    if (spendingCents(t) && t.category_id && inMonth(t, key)) {
+    if (spendingCents(t) && t.category_id) {
       spending[t.category_id] =
         (spending[t.category_id] ?? 0) + spendingCents(t);
     }

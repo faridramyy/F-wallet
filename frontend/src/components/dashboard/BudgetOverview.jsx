@@ -4,25 +4,26 @@ import { buttonVariants } from "../ui/button";
 import { Progress } from "../ui/progress";
 import { SectionCard } from "../common/SectionCard";
 import { useAppData } from "../providers/useAppData";
+import { describeRange } from "../../lib/date-ranges";
 import { formatCents } from "../../lib/formatters";
 import {
   expenseCentsByCategory,
   getMonthBudget,
-  monthKey,
+  inDateRange,
 } from "../../lib/analytics";
 
 // Spending against the budget of the given month.
 export function BudgetOverview({ year, month }) {
   const { budgets, currency, transactions } = useAppData();
-  const prefix = monthKey(year, month);
 
-  const { budget: currentBudget, allocations } = getMonthBudget(
-    budgets,
-    year,
-    month,
-  );
+  const {
+    budget: currentBudget,
+    allocations,
+    from,
+    to,
+  } = getMonthBudget(budgets, year, month);
 
-  const spending = expenseCentsByCategory(transactions, prefix);
+  const spending = expenseCentsByCategory(inDateRange(transactions, from, to));
 
   const items = allocations.map((a) => {
     const spentCents = spending[a.category_id] ?? 0;
@@ -39,15 +40,15 @@ export function BudgetOverview({ year, month }) {
 
   return (
     <SectionCard
-      title="Monthly budgets"
-      description="Spending against monthly limits"
+      title="Budget"
+      description={`Spending against limits, ${describeRange({ from, to })}`}
       contentClassName="space-y-5"
     >
       {items.length === 0 ? (
         <p className="py-4 text-center text-sm text-muted-foreground">
           {currentBudget
             ? "No expense budget categories set."
-            : "No budget set for this month."}
+            : "No budget set for this period."}
         </p>
       ) : (
         items.map((item) => (

@@ -13,9 +13,9 @@ import { useNotifications } from "../providers/useNotifications";
 import { useAppData } from "../providers/useAppData";
 import { createApi } from "../../lib/api";
 import { removeById, replaceById } from "../../lib/collections";
-import { formatMonthYear } from "../../lib/formatters";
+import { describeRange } from "../../lib/date-ranges";
 
-// The Budgets section: a year stepper and the year's monthly budgets.
+// The Budgets section: a year stepper and the budgets touching that year.
 export function BudgetsTab({ section, onSectionChange }) {
   const api = createApi(useAuth());
   const { toast, confirm } = useNotifications();
@@ -28,10 +28,14 @@ export function BudgetsTab({ section, onSectionChange }) {
 
   const editingBudget = budgetDialog?.budget ?? null;
 
-  // All budgets are already loaded; show the selected year's, by month.
+  // All budgets are already loaded; show those touching the selected year.
   const yearBudgets = budgets
-    .filter((budget) => budget.budget_year === Number(year))
-    .sort((a, b) => a.budget_month - b.budget_month);
+    .filter(
+      (budget) =>
+        budget.start_date <= `${year}-12-31` &&
+        budget.end_date >= `${year}-01-01`,
+    )
+    .sort((a, b) => a.start_date.localeCompare(b.start_date));
 
   const saveBudgetLocally = (budget) =>
     setBudgets((current) => replaceById(current, "budget_id", budget));
@@ -59,11 +63,14 @@ export function BudgetsTab({ section, onSectionChange }) {
   }
 
   async function handleDeleteBudget(budget) {
-    const monthLabel = formatMonthYear(budget.budget_year, budget.budget_month);
+    const periodLabel = describeRange({
+      from: budget.start_date,
+      to: budget.end_date,
+    });
 
     const confirmed = await confirm({
-      title: "Delete monthly budget?",
-      description: `Are you sure you want to delete the budget for ${monthLabel}? Its category allocations will also be deleted.`,
+      title: "Delete budget?",
+      description: `Are you sure you want to delete the budget for ${periodLabel}? Its category allocations will also be deleted.`,
       confirmText: "Delete budget",
       variant: "destructive",
     });
@@ -126,11 +133,11 @@ export function BudgetsTab({ section, onSectionChange }) {
         <EmptyState
           icon={CalendarDays}
           title={`No budgets for ${year}`}
-          description="Create a monthly budget to start planning your expenses."
+          description="Create a budget to start planning your expenses."
         >
           <Button onClick={openCreate}>
             <Plus />
-            Create monthly budget
+            Create budget
           </Button>
         </EmptyState>
       ) : (

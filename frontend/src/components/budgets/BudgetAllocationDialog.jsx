@@ -7,11 +7,11 @@ import { Input } from "../ui/input";
 import { useNotifications } from "../providers/useNotifications";
 import { useAppData } from "../providers/useAppData";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
+import { describeRange } from "../../lib/date-ranges";
 import {
   centsToInput,
   dollarsToCents,
   formatCents,
-  formatMonthYear,
 } from "../../lib/formatters";
 
 function getInitialAmounts(budget) {
@@ -99,7 +99,7 @@ function BudgetAllocationDialogContent({
       title="Manage category allocations"
       description={
         budget.name ||
-        `${formatMonthYear(budget.budget_year, budget.budget_month)} budget`
+        describeRange({ from: budget.start_date, to: budget.end_date })
       }
       onClose={handleClose}
       onSubmit={handleSubmit}

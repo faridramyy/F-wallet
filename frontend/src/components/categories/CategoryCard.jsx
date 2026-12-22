@@ -85,10 +85,10 @@ export function CategoryCard({
       {!isIncome && budget && (
         <p
           className="shrink-0 text-sm font-semibold tabular-nums"
-          title="Spent this month"
+          title="Spent this budget period"
         >
           {formatCents(budget.spentCents, currency)}
-          <span className="sr-only"> spent this month</span>
+          <span className="sr-only"> spent this budget period</span>
         </p>
       )}
 

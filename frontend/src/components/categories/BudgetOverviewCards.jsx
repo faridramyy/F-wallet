@@ -2,27 +2,28 @@ import { PiggyBank, Target, TrendingDown, TrendingUp } from "lucide-react";
 
 import { StatCard, StatGrid } from "../ui/stat-card";
 import { useAppData } from "../providers/useAppData";
-import { formatCents, formatMonthShortYear } from "../../lib/formatters";
+import { describeRange } from "../../lib/date-ranges";
+import { formatCents } from "../../lib/formatters";
 import {
   getMonthBudget,
   getMonthContext,
-  summarizeMonth,
+  inDateRange,
+  summarize,
 } from "../../lib/analytics";
 
-// This month's budget at a glance: what was planned, spent, left and earned.
+// The current budget at a glance (this month without one): what was planned, spent, left and earned.
 export function BudgetOverviewCards() {
   const { budgets, transactions, currency } = useAppData();
   const money = (cents) => formatCents(cents, currency);
 
   const { current } = getMonthContext();
-  const monthLabel = formatMonthShortYear(current.year, current.month);
-
-  const { budget, totalCents } = getMonthBudget(
+  const { budget, totalCents, from, to } = getMonthBudget(
     budgets,
     current.year,
     current.month,
   );
-  const { income, expense } = summarizeMonth(transactions, current.key);
+  const periodLabel = describeRange({ from, to });
+  const { income, expense } = summarize(inDateRange(transactions, from, to));
   const leftCents = Math.max(totalCents - expense, 0);
 
   return (
@@ -32,7 +33,7 @@ export function BudgetOverviewCards() {
         label="Total budget"
         value={money(totalCents)}
         description={
-          budget ? "Across expense categories" : `No budget for ${monthLabel}`
+          budget ? "Across expense categories" : "No budget for today"
         }
       />
       <StatCard
@@ -40,21 +41,21 @@ export function BudgetOverviewCards() {
         tone="expense"
         label="Spent"
         value={money(expense)}
-        description={monthLabel}
+        description={periodLabel}
       />
       <StatCard
         icon={PiggyBank}
         tone={leftCents > 0 ? "income" : "warning"}
         label="Left to spend"
         value={money(leftCents)}
-        description={monthLabel}
+        description={periodLabel}
       />
       <StatCard
         icon={TrendingUp}
         tone="income"
         label="Income received"
         value={money(income)}
-        description={monthLabel}
+        description={periodLabel}
       />
     </StatGrid>
   );

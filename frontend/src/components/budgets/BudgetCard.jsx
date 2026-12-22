@@ -3,11 +3,15 @@ import { CalendarDays, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { useAppData } from "../providers/useAppData";
-import { formatCents, formatMonthYear } from "../../lib/formatters";
+import { describeRange } from "../../lib/date-ranges";
+import { formatCents } from "../../lib/formatters";
 
 export function BudgetCard({ budget, onEdit, onManageAllocations, onDelete }) {
   const { currency } = useAppData();
-  const monthLabel = formatMonthYear(budget.budget_year, budget.budget_month);
+  const periodLabel = describeRange({
+    from: budget.start_date,
+    to: budget.end_date,
+  });
   const allocations = budget.allocations ?? [];
 
   const totalCents = allocations.reduce(
@@ -25,10 +29,10 @@ export function BudgetCard({ budget, onEdit, onManageAllocations, onDelete }) {
 
           <div className="min-w-0">
             <h3 className="truncate font-semibold">
-              {budget.name || monthLabel}
+              {budget.name || periodLabel}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {budget.name ? monthLabel : "Monthly budget"}
+              {budget.name ? periodLabel : "Budget"}
             </p>
           </div>
         </div>
