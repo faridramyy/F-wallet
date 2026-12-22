@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "react-oidc-context";
+import { useAuth } from "../components/providers/useAuth";
 import { arrayMove } from "@dnd-kit/sortable";
 import { Archive, CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 

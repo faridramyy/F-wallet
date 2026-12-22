@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useAuth } from "react-oidc-context";
+import { useAuth } from "../components/providers/useAuth";
 import {
   Plus,
   Receipt,

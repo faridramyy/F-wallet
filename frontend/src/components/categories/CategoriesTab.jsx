@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "react-oidc-context";
+import { useAuth } from "../providers/useAuth";
 import { Archive, ArrowDownLeft, ArrowUpRight, Plus, Tags } from "lucide-react";
 
 import { Button } from "../ui/button";

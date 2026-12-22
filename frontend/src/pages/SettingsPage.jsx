@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "react-oidc-context";
+import { useAuth } from "../components/providers/useAuth";
 import { LogOut } from "lucide-react";
 import { cn } from "cn";
 
@@ -16,7 +16,6 @@ import { ThemePicker } from "../components/settings/ThemePicker";
 import { ApiTokensSection } from "../components/settings/ApiTokens";
 import { useNotifications } from "../components/providers/useNotifications";
 import { createApi } from "../lib/api";
-import { getCognitoLogoutUrl } from "../lib/authConfig";
 import { hasChanges } from "../lib/dialogs";
 import { CURRENCY_OPTIONS } from "../lib/options";
 import { getDisplayName } from "../lib/user";
@@ -95,7 +94,6 @@ function ProfileCard() {
 
     try {
       await auth.removeUser();
-      window.location.assign(getCognitoLogoutUrl());
     } catch {
       toast.error("Sign-out failed. Please try again.");
       setSigningOut(false);

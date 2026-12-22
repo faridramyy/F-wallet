@@ -85,8 +85,8 @@ here. They live in the GitHub `production` environment variables (see
 | Hourly schedule         | `f-wallet-cleanup-idempotency-keys`, role `f-wallet-scheduler-role`                  |
 | GitHub OIDC provider    | `token.actions.githubusercontent.com`                                                |
 | GitHub deploy role      | `f-wallet-github-deploy`: inline policy `deploy`                                     |
-| Cognito app client      | callback and sign-out URLs: `http://localhost:5173/` and the app URL + `/`           |
-| GitHub environment      | `production`: you as required reviewer, branch `main`, 10 variables                  |
+| Cognito app client      | public client, SRP and refresh-token sign-in ([step 4](#4-cognito))                  |
+| GitHub environment      | `production`: you as required reviewer, branch `main`, 9 variables                   |
 
 Differences from the steps below:
 
@@ -97,8 +97,6 @@ Differences from the steps below:
   `--invoked-via-function-url`). The console adds both; with the CLI, add
   both yourself.
 - **Reserved concurrency is not set.** New accounts often can't reserve any.
-- **Cognito sign-out URL has a trailing slash.** The app sends
-  `logout_uri=<app URL>/`, so the sign-out URL ends in `/` like the callback.
 - **The Deploy workflow had been disabled** in GitHub; it was enabled again.
 - **First deploy:** the function was created with placeholder code (it
   answers 503). The first Deploy run (approved through the API) replaced it with the real backend.
@@ -296,15 +294,19 @@ Now go back to the Lambda and set `CORS_ORIGIN` to the app URL.
 
 ### 4. Cognito
 
-**Cognito → User pools → (your pool) → App clients → (the web client) → Login
-pages → Edit**
+The app has its own sign-in, sign-up and password-reset forms and talks to
+Cognito directly, so there are no callback or sign-out URLs to set. The app
+client needs:
 
-- Allowed callback URLs: add `https://d1234abcd.cloudfront.net/` (with the
-  trailing slash)
-- Allowed sign-out URLs: add `https://d1234abcd.cloudfront.net/` (with the
-  trailing slash; the app sends `logout_uri=<app URL>/`)
+- **no client secret**
+- authentication flows `ALLOW_USER_SRP_AUTH` and `ALLOW_REFRESH_TOKEN_AUTH`
+- **Enable token revocation** on, so signing out ends the session
+- _Prevent user existence errors_ on
 
-Keep the `http://localhost:5173` entries for local development.
+"Remember me" keeps a user signed in for at most the app client's **refresh
+token expiration**. The user pool must allow self-registration and sign in
+with email. The password hint on the sign-up form repeats the pool's password
+policy (`frontend/src/pages/LoginPage.jsx`); change both together.
 
 ### 5. Let GitHub deploy (OIDC, no stored keys)
 
@@ -412,7 +414,6 @@ Copy the role's **ARN**.
   | `VITE_API_BASE_URL`          | the function URL + `api/v1`, e.g. `https://abc123.lambda-url.ca-central-1.on.aws/api/v1` (no trailing slash) |
   | `VITE_COGNITO_USER_POOL_ID`  | same as `frontend/.env`                                                                                      |
   | `VITE_COGNITO_CLIENT_ID`     | same as `frontend/.env`                                                                                      |
-  | `VITE_COGNITO_DOMAIN`        | same as `frontend/.env`                                                                                      |
 
 ### 7. First deploy
 
@@ -423,6 +424,7 @@ the app URL and sign in. If something fails:
   or inline policy doesn't match the names.
 - **API health check fails** → Lambda → Monitor → _View CloudWatch logs_.
   Usually a missing environment variable or the DSQL grant (step 1).
-- **Sign-in says redirect_mismatch** → the Cognito URLs (step 4).
+- **Sign-in says "Something went wrong"** → the app client's authentication
+  flows (step 4).
 - **Requests blocked by CORS** → `CORS_ORIGIN` on the Lambda must exactly
   match the app URL.

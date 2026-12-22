@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { useAuth } from "react-oidc-context";
+import { useAuth } from "./components/providers/useAuth";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { cn } from "cn";
@@ -229,6 +229,18 @@ function AuthGate() {
     return (
       <StoredTheme>
         <FullScreenMessage spinner message="Signing you in..." />
+      </StoredTheme>
+    );
+  }
+
+  if (auth.error) {
+    return (
+      <StoredTheme>
+        <FullScreenMessage message="We couldn't reach the sign-in service.">
+          <Button variant="outline" onClick={auth.refreshUser}>
+            Try again
+          </Button>
+        </FullScreenMessage>
       </StoredTheme>
     );
   }

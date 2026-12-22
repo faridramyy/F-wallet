@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "react-oidc-context";
+import { useAuth } from "../providers/useAuth";
 import { Check, Copy, KeyRound, Plus, Sparkles, Trash2 } from "lucide-react";
 import { cn } from "cn";
 
