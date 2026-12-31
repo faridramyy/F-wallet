@@ -1,8 +1,8 @@
 import { FormDialog } from "../common/FormDialog";
+import { NotesField } from "../common/NotesField";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
-import { Textarea } from "../ui/textarea";
 import { useFormDialog } from "../../hooks/useFormDialog";
 import { CATEGORY_TYPE_OPTIONS } from "../../lib/options";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
@@ -101,9 +101,7 @@ export function CategoryDialog({
         />
       </Field>
 
-      <Field label="Notes" htmlFor="notes">
-        <Textarea {...bind("notes")} placeholder="Optional notes" rows={3} />
-      </Field>
+      <NotesField {...bind("notes")} />
     </FormDialog>
   );
 }

@@ -1,7 +1,7 @@
 import { FormDialog } from "../common/FormDialog";
+import { NotesField } from "../common/NotesField";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
 import { useFormDialog } from "../../hooks/useFormDialog";
 import { LIMITS, storeBody } from "../../lib/validation";
 
@@ -65,14 +65,7 @@ export function StoreDialog({ store, onClose, onSave }) {
         />
       </Field>
 
-      <Field label="Notes" htmlFor="store_notes">
-        <Textarea
-          {...bind("notes")}
-          maxLength={LIMITS.notes}
-          placeholder="Optional notes"
-          rows={3}
-        />
-      </Field>
+      <NotesField {...bind("notes")} />
     </FormDialog>
   );
 }

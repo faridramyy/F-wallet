@@ -11,7 +11,7 @@
     "predev": "npm run db:start && npm run db:backup",
     "dev": "trap 'kill 0' EXIT; npm run dev -w backend & npm run dev -w frontend",
     "build": "npm run build -w frontend",
-    "lint": "npm run lint -w frontend",
+    "lint": "eslint backend shared && npm run lint -w frontend",
     "format": "prettier --write README.md docs frontend backend shared",
     "pretest": "npm run db:start",
     "test": "npm run test:backend && npm run test:frontend",
@@ -27,6 +27,9 @@
   },
   "license": "ISC",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "prettier": "3.10.1"
   }
 }

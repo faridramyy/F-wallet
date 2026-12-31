@@ -1,9 +1,9 @@
 import { CheckboxField } from "../common/CheckboxField";
 import { FormDialog } from "../common/FormDialog";
+import { NotesField } from "../common/NotesField";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
-import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
 import { useFormDialog } from "../../hooks/useFormDialog";
 import { centsToInput, dollarsToCents } from "../../lib/formatters";
@@ -214,14 +214,7 @@ export function AccountDialog({ onClose, onSave, currency = "CAD", account }) {
         </fieldset>
       )}
 
-      <Field label="Notes" htmlFor="notes">
-        <Textarea
-          {...bind("notes")}
-          maxLength={LIMITS.notes}
-          placeholder="Optional notes"
-          rows={3}
-        />
-      </Field>
+      <NotesField {...bind("notes")} />
 
       <CheckboxField
         label="Include in net worth"

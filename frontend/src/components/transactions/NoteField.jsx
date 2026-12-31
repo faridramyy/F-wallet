@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 
+import { NotesField } from "../common/NotesField";
 import { Button } from "../ui/button";
-import { Field } from "../ui/field";
-import { Textarea } from "../ui/textarea";
-import { LIMITS } from "../../lib/validation";
 
 // The notes of a transaction, behind "Add a note" while there are none.
 //   the other props bind the text (id, value, onChange)
@@ -28,14 +26,11 @@ export function NoteField(props) {
   }
 
   return (
-    <Field label="Notes" htmlFor={props.id}>
-      <Textarea
-        {...props}
-        maxLength={LIMITS.notes}
-        rows={2}
-        placeholder="Anything else to remember"
-        autoFocus={!hadNotes}
-      />
-    </Field>
+    <NotesField
+      {...props}
+      rows={2}
+      placeholder="Anything else to remember"
+      autoFocus={!hadNotes}
+    />
   );
 }

@@ -41,7 +41,7 @@ Not tested: how the pages look, dragging, and a real iPhone.
 
 `.github/workflows/ci.yml` runs on every push and pull request, in three parts:
 
-1. Formatting, lint, build, and whether the backend loads
+1. Formatting, lint (also finds unused code), build, and whether the backend loads
 2. Backend tests, with their own Postgres
 3. Frontend tests
 

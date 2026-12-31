@@ -1,10 +1,10 @@
 import { todayKey } from "../../lib/date-keys";
 import { CheckboxField } from "../common/CheckboxField";
 import { FormDialog } from "../common/FormDialog";
+import { NotesField } from "../common/NotesField";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
-import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
 import { useFormDialog } from "../../hooks/useFormDialog";
 import { centsToInput, dollarsToCents } from "../../lib/formatters";
@@ -15,7 +15,7 @@ import {
   unitPriceCents,
   unitsForKind,
 } from "../../lib/groceries";
-import { LIMITS, priceBody } from "../../lib/validation";
+import { priceBody } from "../../lib/validation";
 
 // Active items, plus the one already chosen if it has since been archived,
 // so an old price can still be edited.
@@ -217,14 +217,7 @@ export function PriceDialog({
         onCheckedChange={(checked) => update({ is_sale: checked })}
       />
 
-      <Field label="Notes" htmlFor="price_notes">
-        <Textarea
-          {...bind("notes")}
-          maxLength={LIMITS.notes}
-          placeholder="Optional notes"
-          rows={2}
-        />
-      </Field>
+      <NotesField {...bind("notes")} rows={2} />
     </FormDialog>
   );
 }

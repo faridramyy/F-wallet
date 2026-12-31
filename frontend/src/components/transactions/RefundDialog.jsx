@@ -1,9 +1,9 @@
 import { todayKey } from "../../lib/date-keys";
 import { FormDialog } from "../common/FormDialog";
+import { NotesField } from "../common/NotesField";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
-import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
 import { useFormDialog } from "../../hooks/useFormDialog";
 import { INVALID_AMOUNT } from "../../lib/dialogs";
@@ -167,14 +167,7 @@ export function RefundDialog({ expense, refund, accounts, onClose, onSave }) {
         />
       </Field>
 
-      <Field label="Notes" htmlFor="refund_notes">
-        <Textarea
-          {...bind("notes")}
-          maxLength={LIMITS.notes}
-          rows={2}
-          placeholder="Optional notes"
-        />
-      </Field>
+      <NotesField {...bind("notes")} rows={2} />
     </FormDialog>
   );
 }

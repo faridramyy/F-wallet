@@ -32,7 +32,7 @@ jobs:
       - name: Check formatting (Prettier)
         run: npx prettier --check frontend backend shared
 
-      - name: Lint frontend (ESLint)
+      - name: Lint (ESLint)
         run: npm run lint
 
       - name: Build frontend

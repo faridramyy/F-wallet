@@ -12,8 +12,8 @@ import {
 const TRANSACTIONS_PAGE_SIZE = 50;
 
 // Loads everything the signed-in user owns (GET /bootstrap plus at least the
-// last HISTORY_MONTHS of transactions, in parallel) and keeps it in state for the
-// whole app.
+// last HISTORY_MONTHS of transactions, in parallel) and keeps it in state for
+// the whole app.
 //
 // Pages read the data with useAppData() instead of fetching it themselves.
 // After a create/update/delete, a page calls the matching setter so the
@@ -100,7 +100,6 @@ export function AppDataProvider({ children }) {
     return () => {
       cancelled = true;
     };
-
     // Load once (and again per retry).
   }, [reloadKey]);
 
@@ -193,15 +192,30 @@ export function AppDataProvider({ children }) {
     }
   };
 
-  const createTransaction = async (body) => {
-    const { data } = await api.post("/transactions", body);
-    applySaved(data.transaction, { isNew: true });
+  // Sends a new (post) or changed (patch) transaction of any kind.
+  const saveTransaction = async (method, path, body) => {
+    const { data } = await api[method](`/transactions${path}`, body);
+    applySaved(data.transaction, { isNew: method === "post" });
   };
 
-  const updateTransaction = async (transactionId, changes) => {
-    const { data } = await api.patch(`/transactions/${transactionId}`, changes);
-    applySaved(data.transaction, { isNew: false });
-  };
+  const createTransaction = (body) => saveTransaction("post", "", body);
+
+  const updateTransaction = (transactionId, changes) =>
+    saveTransaction("patch", `/${transactionId}`, changes);
+
+  // Transfers between two accounts:
+  //   { from_account_id, to_account_id, amount_cents, transaction_date, ... }
+  const createTransfer = (body) => saveTransaction("post", "/transfers", body);
+
+  const updateTransfer = (transactionId, changes) =>
+    saveTransaction("patch", `/transfers/${transactionId}`, changes);
+
+  // Refunds of an expense: { amount_cents, transaction_date, account_id?, ... }
+  const createRefund = (expenseId, body) =>
+    saveTransaction("post", `/${expenseId}/refunds`, body);
+
+  const updateRefund = (refundId, changes) =>
+    saveTransaction("patch", `/refunds/${refundId}`, changes);
 
   const deleteTransaction = async (transactionId) => {
     const deleted = transactions.find(
@@ -217,35 +231,6 @@ export function AppDataProvider({ children }) {
     if (deleted?.original_transaction_id) {
       refreshTransaction(deleted.original_transaction_id);
     }
-  };
-
-  // Transfers between two accounts:
-  //   { from_account_id, to_account_id, amount_cents, transaction_date, ... }
-  const createTransfer = async (body) => {
-    const { data } = await api.post("/transactions/transfers", body);
-    applySaved(data.transaction, { isNew: true });
-  };
-
-  const updateTransfer = async (transactionId, changes) => {
-    const { data } = await api.patch(
-      `/transactions/transfers/${transactionId}`,
-      changes,
-    );
-    applySaved(data.transaction, { isNew: false });
-  };
-
-  // Refunds of an expense: { amount_cents, transaction_date, account_id?, ... }
-  const createRefund = async (expenseId, body) => {
-    const { data } = await api.post(`/transactions/${expenseId}/refunds`, body);
-    applySaved(data.transaction, { isNew: true });
-  };
-
-  const updateRefund = async (refundId, changes) => {
-    const { data } = await api.patch(
-      `/transactions/refunds/${refundId}`,
-      changes,
-    );
-    applySaved(data.transaction, { isNew: false });
   };
 
   const value = {

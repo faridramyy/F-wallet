@@ -1,8 +1,8 @@
 import { FormDialog } from "../common/FormDialog";
+import { NotesField } from "../common/NotesField";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
-import { Textarea } from "../ui/textarea";
 import { useFormDialog } from "../../hooks/useFormDialog";
 import { UNIT_KINDS } from "../../lib/groceries";
 import { LIMITS, productBody } from "../../lib/validation";
@@ -83,14 +83,7 @@ export function ProductDialog({ product, onClose, onSave }) {
         <Select {...bindSelect("unit_kind")} options={KIND_OPTIONS} />
       </Field>
 
-      <Field label="Notes" htmlFor="product_notes">
-        <Textarea
-          {...bind("notes")}
-          maxLength={LIMITS.notes}
-          placeholder="Optional notes"
-          rows={3}
-        />
-      </Field>
+      <NotesField {...bind("notes")} />
     </FormDialog>
   );
 }

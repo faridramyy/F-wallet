@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { query, transaction } from "../../database/db.js";
+import { transaction } from "../../database/db.js";
 import { createError } from "../../utils/http-error.js";
 import { setClause } from "../../utils/sql.js";
 import { assertAccountUsable } from "../accounts/accounts.service.js";
