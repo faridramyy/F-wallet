@@ -1,32 +1,29 @@
-import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Plus, Repeat } from "lucide-react";
+import { todayKey } from "../../lib/date-keys";
+import { Repeat } from "lucide-react";
 import { cn } from "cn";
 
 import { AmountField } from "./AmountField";
+import { NeedsAccountNote } from "./NeedsAccountNote";
+import { NoteField } from "./NoteField";
 import { FormDialog } from "../common/FormDialog";
-import { Button } from "../ui/button";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { TabBar } from "../ui/tab-bar";
-import { Textarea } from "../ui/textarea";
 import { useAppData } from "../providers/useAppData";
 import { useNotifications } from "../providers/useNotifications";
-import { todayKey } from "../../lib/date-ranges";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
+import { useFormDialog } from "../../hooks/useFormDialog";
+import { INVALID_AMOUNT } from "../../lib/dialogs";
+import { pickCategory } from "../../lib/categories";
 import {
   centsToInput,
   dollarsToCents,
   formatDateKey,
 } from "../../lib/formatters";
+import { TYPE_TABS } from "../../lib/transaction-kinds";
 import { FREQUENCY_OPTIONS, nextDates } from "../../lib/recurring";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
-import { LIMITS, firstError, recurringBody } from "../../lib/validation";
-
-const TYPE_TABS = [
-  { value: "expense", label: "Expense", icon: ArrowUpRight },
-  { value: "income", label: "Income", icon: ArrowDownLeft },
-];
+import { LIMITS, recurringBody } from "../../lib/validation";
 
 const END_TABS = [
   { value: "never", label: "Never" },
@@ -88,42 +85,15 @@ function toBody(form, amountCents) {
 //   rule: the recurring transaction to edit, or null for a new one
 export function RecurringDialog({ rule, onClose, onSave }) {
   const { accounts, categories, recurring } = useAppData();
-  const { toast, confirm } = useNotifications();
-  const [initial] = useState(() => initialForm(rule, accounts));
-  const [form, setForm] = useState(initial);
-  const [showNotes, setShowNotes] = useState(Boolean(initial.notes));
-  const [saving, setSaving] = useState(false);
-
-  const update = (changes) =>
-    setForm((current) => ({ ...current, ...changes }));
-
-  const bindInput = (key) => ({
-    id: key,
-    value: form[key],
-    onChange: (event) => update({ [key]: event.target.value }),
-  });
-  const bindSelect = (key) => ({
-    id: key,
-    value: form[key],
-    onValueChange: (value) => update({ [key]: value }),
+  const { toast } = useNotifications();
+  const { form, update, bind, bindSelect, save, dialogProps } = useFormDialog({
+    initial: () => initialForm(rule, accounts),
+    noun: "recurring transaction",
+    onClose,
   });
 
   const isExpense = form.transaction_type === "expense";
   const account = accounts.find((a) => a.account_id === form.account_id);
-
-  // Picking a category also picks its default account, as when adding a
-  // transaction. The account can still be changed afterwards.
-  function changeCategory(categoryId) {
-    const accountId = categories.find(
-      (c) => c.category_id === categoryId,
-    )?.default_account_id;
-    const isActive = accounts.some((a) => a.account_id === accountId);
-
-    update({
-      category_id: categoryId,
-      ...(isActive && { account_id: accountId }),
-    });
-  }
 
   // The dates as the server will work them out: an edit redoes what is
   // scheduled and keeps what was already added.
@@ -145,38 +115,21 @@ export function RecurringDialog({ rule, onClose, onSave }) {
   const dates = upcomingDates.slice(0, PREVIEW_DATES);
   const hasMoreDates = upcomingDates.length > PREVIEW_DATES;
 
-  function handleClose() {
-    if (saving) return;
-    closeWithConfirm({
-      isDirty: hasChanges(form, initial),
-      confirm,
-      onClose,
-      noun: "recurring transaction",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const amountCents = dollarsToCents(form.amount);
     if (amountCents === null) {
-      return toast.error("Enter a valid amount, for example 12.50.");
+      return toast.error(INVALID_AMOUNT);
     }
 
-    const body = toBody(form, amountCents);
-    const problem = firstError(recurringBody, body);
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-      toast.success("Recurring transaction saved.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save.");
-      setSaving(false);
-    }
+    return save({
+      schema: recurringBody,
+      body: toBody(form, amountCents),
+      send: onSave,
+      success: "Recurring transaction saved.",
+      failure: "Unable to save.",
+    });
   }
 
   return (
@@ -188,28 +141,22 @@ export function RecurringDialog({ rule, onClose, onSave }) {
           ? "Changes apply to upcoming transactions. Past ones stay as they are."
           : "Added to your transactions automatically on each date."
       }
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={rule ? "Save changes" : "Add recurring"}
       submitDisabled={accounts.length === 0}
-      saving={saving}
     >
       <TabBar
-        variant="segmented"
         aria-label="Transaction type"
         value={form.transaction_type}
         onValueChange={(value) =>
           // A category belongs to one type.
           update({ transaction_type: value, category_id: "" })
         }
-        items={TYPE_TABS}
+        items={[TYPE_TABS.expense, TYPE_TABS.income]}
       />
 
-      {accounts.length === 0 && (
-        <p className="rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
-          You need an account first. Create one on the Accounts page.
-        </p>
-      )}
+      {accounts.length === 0 && <NeedsAccountNote />}
 
       <AmountField
         value={form.amount}
@@ -220,9 +167,10 @@ export function RecurringDialog({ rule, onClose, onSave }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category" htmlFor="category_id">
           <Select
-            id="category_id"
-            value={form.category_id}
-            onValueChange={changeCategory}
+            {...bindSelect("category_id")}
+            onValueChange={(id) =>
+              update(pickCategory(id, categories, accounts))
+            }
             placeholder="Choose a category"
             options={categoryOptions(categories, form.transaction_type)}
           />
@@ -243,7 +191,7 @@ export function RecurringDialog({ rule, onClose, onSave }) {
           className={cn(!isExpense && "sm:col-span-2")}
         >
           <Input
-            {...bindInput("description")}
+            {...bind("description")}
             maxLength={LIMITS.description}
             placeholder={isExpense ? "e.g. Rent" : "e.g. Salary"}
           />
@@ -251,7 +199,7 @@ export function RecurringDialog({ rule, onClose, onSave }) {
         {isExpense && (
           <Field label="Merchant" htmlFor="merchant">
             <Input
-              {...bindInput("merchant")}
+              {...bind("merchant")}
               maxLength={LIMITS.merchant}
               placeholder="e.g. Netflix"
             />
@@ -283,14 +231,13 @@ export function RecurringDialog({ rule, onClose, onSave }) {
               />
             </Field>
             <Field label="Starts" htmlFor="start_date">
-              <Input {...bindInput("start_date")} type="date" required />
+              <Input {...bind("start_date")} type="date" required />
             </Field>
           </div>
 
           <div className="space-y-2">
             <p className="text-sm font-medium">Ends</p>
             <TabBar
-              variant="segmented"
               aria-label="Ends"
               value={form.end_condition}
               onValueChange={(value) => update({ end_condition: value })}
@@ -301,7 +248,7 @@ export function RecurringDialog({ rule, onClose, onSave }) {
           {form.end_condition === "end_date" && (
             <Field label="End date" htmlFor="end_date">
               <Input
-                {...bindInput("end_date")}
+                {...bind("end_date")}
                 type="date"
                 min={form.start_date}
                 required
@@ -311,7 +258,7 @@ export function RecurringDialog({ rule, onClose, onSave }) {
           {form.end_condition === "occurrence_count" && (
             <Field label="Number of times" htmlFor="occurrence_limit">
               <Input
-                {...bindInput("occurrence_limit")}
+                {...bind("occurrence_limit")}
                 type="number"
                 inputMode="numeric"
                 {...LIMITS.occurrences}
@@ -352,28 +299,7 @@ export function RecurringDialog({ rule, onClose, onSave }) {
         </div>
       </section>
 
-      {showNotes ? (
-        <Field label="Notes" htmlFor="notes">
-          <Textarea
-            {...bindInput("notes")}
-            rows={2}
-            maxLength={LIMITS.notes}
-            placeholder="Anything else to remember"
-            autoFocus={!initial.notes}
-          />
-        </Field>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-2 text-muted-foreground"
-          onClick={() => setShowNotes(true)}
-        >
-          <Plus />
-          Add a note
-        </Button>
-      )}
+      <NoteField {...bind("notes")} />
     </FormDialog>
   );
 }

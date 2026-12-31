@@ -5,8 +5,6 @@ const ICON_TONES = {
   default: "bg-muted text-muted-foreground",
   income: "bg-income/10 text-income",
   expense: "bg-expense/10 text-expense",
-  transfer: "bg-transfer/10 text-transfer",
-  warning: "bg-warning/10 text-warning",
 };
 
 // Signed change vs a named period. `goodWhen` says which direction is good

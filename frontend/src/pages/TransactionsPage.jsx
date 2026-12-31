@@ -12,8 +12,8 @@ import { RecurringTab } from "../components/transactions/RecurringTab";
 import { ReportsTab } from "../components/transactions/ReportsTab";
 import { TabBar } from "../components/ui/tab-bar";
 import { RefundDialog } from "../components/transactions/RefundDialog";
-import { useNotifications } from "../components/providers/useNotifications";
 import { useAppData } from "../components/providers/useAppData";
+import { useAction } from "../hooks/useAction";
 import { formatDateKey, getTransactionTitle } from "../lib/formatters";
 import {
   EMPTY_FILTERS,
@@ -34,7 +34,6 @@ export function TransactionsPage({ onEdit }) {
   return (
     <div className="space-y-6">
       <TabBar
-        variant="segmented"
         aria-label="Transactions view"
         value={tab}
         onValueChange={setTab}
@@ -50,7 +49,7 @@ export function TransactionsPage({ onEdit }) {
 }
 
 function History({ onEdit }) {
-  const { toast, confirm } = useNotifications();
+  const run = useAction();
   const {
     transactions,
     hasMoreTransactions,
@@ -100,8 +99,8 @@ function History({ onEdit }) {
     if (params.has("account")) setParams({}, { replace: true });
   }
 
-  // Filters run over the loaded history (the last 17 months at startup,
-  // plus anything paged in with "Load more").
+  // Filters run over the loaded history (HISTORY_MONTHS at startup, plus
+  // anything paged in with "Load more").
   const filtered = filterTransactions(transactions, filters, categories);
   const isFiltering = hasActiveFilters(filters);
   const oldestLoaded = transactions.at(-1)?.transaction_date;
@@ -110,31 +109,22 @@ function History({ onEdit }) {
     filtered.length === 1 ? "transaction" : "transactions"
   }`;
 
-  async function handleDelete(transaction) {
-    const confirmed = await confirm({
-      title: "Delete transaction?",
-      description: `Are you sure you want to delete "${getTransactionTitle(transaction)}"? You can restore it from the Deleted tab.`,
-      confirmText: "Delete transaction",
-      variant: "destructive",
+  const handleDelete = (transaction) =>
+    run(() => deleteTransaction(transaction.transaction_id), {
+      ask: {
+        title: "Delete transaction?",
+        description: `Are you sure you want to delete "${getTransactionTitle(transaction)}"? You can restore it from the Deleted tab.`,
+        confirmText: "Delete transaction",
+        variant: "destructive",
+      },
+      success: "Transaction deleted.",
+      failure: "Unable to delete transaction.",
     });
 
-    if (!confirmed) return;
-
-    try {
-      await deleteTransaction(transaction.transaction_id);
-      toast.success("Transaction deleted.");
-    } catch (err) {
-      toast.error(err.message || "Unable to delete transaction.");
-    }
-  }
-
-  async function handleLoadMore() {
-    try {
-      await loadMoreTransactions();
-    } catch (err) {
-      toast.error(err.message || "Unable to load more transactions.");
-    }
-  }
+  const handleLoadMore = () =>
+    run(loadMoreTransactions, {
+      failure: "Unable to load more transactions.",
+    });
 
   return (
     <div className="space-y-6">
@@ -185,14 +175,15 @@ function History({ onEdit }) {
         )}
       </SectionCard>
 
-      <RefundDialog
-        open={refundDialog !== null}
-        expense={refundDialog?.expense}
-        refund={refundDialog?.refund}
-        accounts={accounts}
-        onClose={() => setRefundDialog(null)}
-        onSave={handleSaveRefund}
-      />
+      {refundDialog && (
+        <RefundDialog
+          expense={refundDialog.expense}
+          refund={refundDialog.refund}
+          accounts={accounts}
+          onClose={() => setRefundDialog(null)}
+          onSave={handleSaveRefund}
+        />
+      )}
     </div>
   );
 }

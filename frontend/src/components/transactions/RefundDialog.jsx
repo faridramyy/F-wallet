@@ -1,11 +1,12 @@
-import { useState } from "react";
-
+import { todayKey } from "../../lib/date-keys";
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
+import { useFormDialog } from "../../hooks/useFormDialog";
+import { INVALID_AMOUNT } from "../../lib/dialogs";
 import { useAppData } from "../providers/useAppData";
 import {
   centsToInput,
@@ -13,10 +14,8 @@ import {
   formatCents,
   getTransactionTitle,
 } from "../../lib/formatters";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
-import { todayKey } from "../../lib/date-ranges";
 import { accountOptions } from "../../lib/select-options";
-import { LIMITS, firstError, refundBody } from "../../lib/validation";
+import { LIMITS, refundBody } from "../../lib/validation";
 
 // Most this refund can be: what is left on the expense, plus this refund's
 // own amount when editing it. null when the expense is not loaded.
@@ -29,50 +28,39 @@ function maxRefundCents(expense, refund) {
   );
 }
 
-// Record money returned for an expense, or edit such a refund.
+// Record money returned for an expense, or edit such a refund. Render it only
+// while it should be open.
 //   expense: the expense being refunded (may be missing when editing a
 //            refund whose expense is not loaded)
 //   refund:  the refund to edit; omit to create one
 //   onSave(body) saves it
-function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
-  const { toast, confirm } = useNotifications();
+export function RefundDialog({ expense, refund, accounts, onClose, onSave }) {
+  const { toast } = useNotifications();
   const { currency } = useAppData();
 
   const isEditing = Boolean(refund);
   const maxCents = maxRefundCents(expense, refund);
 
-  const [initialForm] = useState(() => ({
-    amount: centsToInput(refund?.amount_cents ?? maxCents ?? 0),
-    account_id: refund?.account_id ?? expense?.account_id ?? "",
-    transaction_date: refund?.transaction_date ?? todayKey(),
-    description: refund?.description ?? "",
-    notes: refund?.notes ?? "",
-  }));
-  const [form, setForm] = useState(initialForm);
-  const [saving, setSaving] = useState(false);
+  const { form, bind, bindSelect, save, dialogProps } = useFormDialog({
+    initial: {
+      amount: centsToInput(refund?.amount_cents ?? maxCents ?? 0),
+      account_id: refund?.account_id ?? expense?.account_id ?? "",
+      transaction_date: refund?.transaction_date ?? todayKey(),
+      description: refund?.description ?? "",
+      notes: refund?.notes ?? "",
+    },
+    noun: "refund",
+    idPrefix: "refund_",
+    onClose,
+  });
 
-  const updateField = (changes) => {
-    setForm((current) => ({ ...current, ...changes }));
-  };
-
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose,
-      noun: "refund",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const amountCents = dollarsToCents(form.amount);
 
     if (amountCents === null) {
-      return toast.error("Enter a valid amount, for example 12.50.");
+      return toast.error(INVALID_AMOUNT);
     }
     if (maxCents !== null && amountCents > maxCents) {
       return toast.error(
@@ -80,7 +68,7 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
       );
     }
 
-    const payload = {
+    const body = {
       amount_cents: amountCents,
       account_id: form.account_id,
       transaction_date: form.transaction_date,
@@ -88,45 +76,20 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
       notes: form.notes.trim() || null,
     };
 
-    // When editing, send only what changed.
-    let body = payload;
-    if (isEditing) {
-      const original = {
+    return save({
+      schema: isEditing ? refundBody.update : refundBody.create,
+      body,
+      original: refund && {
         amount_cents: refund.amount_cents,
         account_id: refund.account_id,
         transaction_date: refund.transaction_date,
         description: refund.description ?? null,
         notes: refund.notes ?? null,
-      };
-
-      body = Object.fromEntries(
-        Object.entries(payload).filter(
-          ([key, value]) => value !== original[key],
-        ),
-      );
-
-      if (Object.keys(body).length === 0) {
-        onClose();
-        return;
-      }
-    }
-
-    const problem = firstError(
-      isEditing ? refundBody.update : refundBody.create,
-      body,
-    );
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-      toast.success(isEditing ? "Refund updated." : "Refund recorded.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save refund.");
-      setSaving(false);
-    }
+      },
+      send: onSave,
+      success: isEditing ? "Refund updated." : "Refund recorded.",
+      failure: "Unable to save refund.",
+    });
   }
 
   const expenseTitle = expense
@@ -137,10 +100,9 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
     <FormDialog
       title={isEditing ? "Edit refund" : "Record a refund"}
       description={`Money returned for ${expenseTitle}.`}
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Record refund"}
-      saving={saving}
     >
       {expense && (
         <dl className="grid grid-cols-3 gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
@@ -172,75 +134,47 @@ function RefundDialogContent({ expense, refund, accounts, onClose, onSave }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Amount refunded" htmlFor="refund_amount">
           <Input
-            id="refund_amount"
+            {...bind("amount")}
             required
             inputMode="decimal"
-            value={form.amount}
-            onChange={(event) => updateField({ amount: event.target.value })}
             placeholder="0.00"
             autoFocus
           />
         </Field>
 
-        <Field label="Date" htmlFor="refund_date">
-          <Input
-            id="refund_date"
-            required
-            type="date"
-            value={form.transaction_date}
-            onChange={(event) =>
-              updateField({ transaction_date: event.target.value })
-            }
-          />
+        <Field label="Date" htmlFor="refund_transaction_date">
+          <Input {...bind("transaction_date")} required type="date" />
         </Field>
       </div>
 
       <Field
         label="Refunded to"
-        htmlFor="refund_account"
+        htmlFor="refund_account_id"
         hint="Usually the account or card that paid for the expense."
       >
         <Select
-          id="refund_account"
-          value={form.account_id}
+          {...bindSelect("account_id")}
           options={accountOptions(accounts)}
           placeholder="Choose an account"
-          onValueChange={(value) => updateField({ account_id: value })}
         />
       </Field>
 
       <Field label="Description" htmlFor="refund_description">
         <Input
-          id="refund_description"
+          {...bind("description")}
           maxLength={LIMITS.description}
-          value={form.description}
-          onChange={(event) => updateField({ description: event.target.value })}
           placeholder="e.g. Returned the shoes"
         />
       </Field>
 
       <Field label="Notes" htmlFor="refund_notes">
         <Textarea
-          id="refund_notes"
+          {...bind("notes")}
           maxLength={LIMITS.notes}
           rows={2}
-          value={form.notes}
-          onChange={(event) => updateField({ notes: event.target.value })}
           placeholder="Optional notes"
         />
       </Field>
     </FormDialog>
-  );
-}
-
-// Mounted only while open, so every opening starts from a fresh form.
-export function RefundDialog(props) {
-  if (!props.open) return null;
-
-  return (
-    <RefundDialogContent
-      key={props.refund?.transaction_id ?? props.expense?.transaction_id}
-      {...props}
-    />
   );
 }

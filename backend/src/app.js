@@ -3,7 +3,7 @@ import cors from "cors";
 import morgan from "morgan";
 import env from "./config/env.js";
 
-import apiRoutes from "./routes/index.js";
+import v1Routes from "./routes/v1.routes.js";
 import notFound from "./middleware/not-found.js";
 import errorHandler from "./middleware/error-handler.js";
 import { createError } from "./utils/http-error.js";
@@ -34,7 +34,7 @@ if (env.nodeEnv !== "test") {
 }
 app.use(express.json());
 
-app.use("/api", apiRoutes);
+app.use("/api/v1", v1Routes);
 
 app.use(notFound);
 app.use(errorHandler);

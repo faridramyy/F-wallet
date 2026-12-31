@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { query } from "../../database/db.js";
 
-// Records every successful change in audit_logs: what was changed, how and
-// from where. It stores which fields were sent, never their values, so the
+// Records every successful change in audit_logs: what was changed and how. It stores which fields were sent, never their values, so the
 // log holds no amounts or notes.
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -90,10 +89,9 @@ const save = async (req, change) => {
   await query(
     `
       INSERT INTO f_wallet.audit_logs (
-        audit_log_id, user_id, entity_type, entity_id, action, new_values,
-        user_agent
+        audit_log_id, user_id, entity_type, entity_id, action, new_values
       )
-      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+      VALUES ($1, $2, $3, $4, $5, $6::jsonb)
     `,
     [
       randomUUID(),
@@ -106,7 +104,6 @@ const save = async (req, change) => {
         fields: Object.keys(req.body ?? {}),
         via_token: Boolean(req.user.apiTokenId),
       }),
-      req.headers["user-agent"]?.slice(0, 500) ?? null,
     ],
   );
 };

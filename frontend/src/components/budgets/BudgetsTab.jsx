@@ -8,17 +8,17 @@ import { BudgetCard } from "./BudgetCard";
 import { CategoryToolbar } from "../categories/CategoryToolbar";
 import { BudgetDialog } from "./BudgetDialog";
 import { BudgetAllocationDialog } from "./BudgetAllocationDialog";
-import { useNotifications } from "../providers/useNotifications";
 import { useAppData } from "../providers/useAppData";
-import { createApi } from "../../lib/api";
+import { useAction } from "../../hooks/useAction";
+import { api } from "../../lib/api";
 import { removeById, replaceById } from "../../lib/collections";
 import { userNow } from "../../lib/date-settings";
 import { describeRange } from "../../lib/date-ranges";
+import { plural } from "../../lib/text";
 
 // The Budgets section: a year stepper and the budgets touching that year.
 export function BudgetsTab({ section, onSectionChange }) {
-  const api = createApi();
-  const { toast, confirm } = useNotifications();
+  const run = useAction();
   const { budgets, setBudgets, categories } = useAppData();
 
   const [year, setYear] = useState(String(userNow().getFullYear()));
@@ -54,38 +54,38 @@ export function BudgetsTab({ section, onSectionChange }) {
     }
   }
 
-  async function handleSaveAllocations(allocations) {
+  async function handleSaveAllocations(body) {
     const { data } = await api.put(
       `/budgets/${allocationBudget.budget_id}/allocations`,
-      { allocations },
+      body,
     );
     saveBudgetLocally(data.budget);
   }
 
-  async function handleDeleteBudget(budget) {
+  function handleDeleteBudget(budget) {
     const periodLabel = describeRange({
       from: budget.start_date,
       to: budget.end_date,
     });
 
-    const confirmed = await confirm({
-      title: "Delete budget?",
-      description: `Are you sure you want to delete the budget for ${periodLabel}? Its category allocations will also be deleted.`,
-      confirmText: "Delete budget",
-      variant: "destructive",
-    });
-
-    if (!confirmed) return;
-
-    try {
-      await api.delete(`/budgets/${budget.budget_id}`);
-      setBudgets((current) =>
-        removeById(current, "budget_id", budget.budget_id),
-      );
-      toast.success("Budget deleted.");
-    } catch (err) {
-      toast.error(err.message || "Unable to delete budget.");
-    }
+    run(
+      async () => {
+        await api.delete(`/budgets/${budget.budget_id}`);
+        setBudgets((current) =>
+          removeById(current, "budget_id", budget.budget_id),
+        );
+      },
+      {
+        ask: {
+          title: "Delete budget?",
+          description: `Are you sure you want to delete the budget for ${periodLabel}? Its category allocations will also be deleted.`,
+          confirmText: "Delete budget",
+          variant: "destructive",
+        },
+        success: "Budget deleted.",
+        failure: "Unable to delete budget.",
+      },
+    );
   }
 
   const openCreate = () => setBudgetDialog({});
@@ -125,7 +125,7 @@ export function BudgetsTab({ section, onSectionChange }) {
           />
         </div>
         <span className="text-xs text-muted-foreground">
-          {yearBudgets.length} {yearBudgets.length === 1 ? "budget" : "budgets"}
+          {plural(yearBudgets.length, "budget")}
         </span>
       </CategoryToolbar>
 
@@ -154,20 +154,22 @@ export function BudgetsTab({ section, onSectionChange }) {
         </div>
       )}
 
-      <BudgetDialog
-        open={budgetDialog !== null}
-        budget={editingBudget}
-        onClose={() => setBudgetDialog(null)}
-        onSave={handleSaveBudget}
-      />
+      {budgetDialog && (
+        <BudgetDialog
+          budget={editingBudget}
+          onClose={() => setBudgetDialog(null)}
+          onSave={handleSaveBudget}
+        />
+      )}
 
-      <BudgetAllocationDialog
-        open={allocationBudget !== null}
-        budget={allocationBudget}
-        categories={categories}
-        onClose={() => setAllocationBudget(null)}
-        onSave={handleSaveAllocations}
-      />
+      {allocationBudget && (
+        <BudgetAllocationDialog
+          budget={allocationBudget}
+          categories={categories}
+          onClose={() => setAllocationBudget(null)}
+          onSave={handleSaveAllocations}
+        />
+      )}
     </>
   );
 }

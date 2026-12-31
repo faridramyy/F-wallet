@@ -1,16 +1,15 @@
-import { useState } from "react";
-
+import { CheckboxField } from "../common/CheckboxField";
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
+import { useFormDialog } from "../../hooks/useFormDialog";
 import { centsToInput, dollarsToCents } from "../../lib/formatters";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { ACCOUNT_TYPES } from "../../lib/accounts";
 import { CURRENCY_OPTIONS } from "../../lib/options";
-import { LIMITS, accountBody, firstError } from "../../lib/validation";
+import { LIMITS, accountBody } from "../../lib/validation";
 
 const optionalNumber = (value) => (value == null ? "" : String(value));
 
@@ -45,46 +44,20 @@ function signedDollarsToCents(value) {
   return text.startsWith("-") ? -cents : cents;
 }
 
-function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
-  const { toast, confirm } = useNotifications();
-
-  const [initialForm] = useState(() => getInitialForm(account, currency));
-  const [form, setForm] = useState(initialForm);
-  const [saving, setSaving] = useState(false);
+// Render it only while it should be open.
+//   account: the one to edit; omit to create one
+export function AccountDialog({ onClose, onSave, currency = "CAD", account }) {
+  const { toast } = useNotifications();
+  const { form, update, bind, bindSelect, save, dialogProps } = useFormDialog({
+    initial: () => getInitialForm(account, currency),
+    noun: "account",
+    onClose,
+  });
 
   const isCreditCard = form.account_type === "credit_card";
   const isEditing = Boolean(account);
 
-  const updateField = (name, value) => {
-    setForm((current) => ({ ...current, [name]: value }));
-  };
-
-  // Props for a text input bound to form[name].
-  const bind = (name) => ({
-    id: name,
-    value: form[name],
-    onChange: (event) => updateField(name, event.target.value),
-  });
-
-  // Props for a <Select> bound to form[name].
-  const bindSelect = (name) => ({
-    id: name,
-    value: form[name],
-    onValueChange: (value) => updateField(name, value),
-  });
-
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose,
-      noun: "account",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const openingBalanceCents = signedDollarsToCents(form.opening_balance);
@@ -118,31 +91,23 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
       notes: form.notes.trim() || null,
     };
 
-    const problem = firstError(accountBody.create, body);
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-
-      toast.success(isEditing ? "Account updated." : "Account created.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save account.");
-      setSaving(false);
-    }
+    return save({
+      schema: accountBody.create,
+      body,
+      send: onSave,
+      success: isEditing ? "Account updated." : "Account created.",
+      failure: "Unable to save account.",
+    });
   }
 
   return (
     <FormDialog
       title={isEditing ? "Edit account" : "New account"}
       description="Add a bank account, savings account, cash account, or credit card."
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Create account"}
       submitDisabled={!form.account_name.trim()}
-      saving={saving}
     >
       <Field label="Account name" htmlFor="account_name">
         <Input
@@ -212,10 +177,11 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
               <Input
                 {...bind("card_last_four")}
                 onChange={(event) =>
-                  updateField(
-                    "card_last_four",
-                    event.target.value.replace(/\D/g, "").slice(0, 4),
-                  )
+                  update({
+                    card_last_four: event.target.value
+                      .replace(/\D/g, "")
+                      .slice(0, 4),
+                  })
                 }
                 inputMode="numeric"
                 maxLength={4}
@@ -257,33 +223,12 @@ function AccountDialogContent({ onClose, onSave, currency = "CAD", account }) {
         />
       </Field>
 
-      <label className="flex cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
-          checked={form.include_in_net_worth}
-          onChange={(event) =>
-            updateField("include_in_net_worth", event.target.checked)
-          }
-          className="mt-0.5 size-4 accent-primary"
-        />
-
-        <span>
-          <span className="block text-sm font-medium">
-            Include in net worth
-          </span>
-          <span className="mt-1 block text-xs text-muted-foreground">
-            Include this account when calculating your total net worth.
-          </span>
-        </span>
-      </label>
+      <CheckboxField
+        label="Include in net worth"
+        hint="Include this account when calculating your total net worth."
+        checked={form.include_in_net_worth}
+        onCheckedChange={(checked) => update({ include_in_net_worth: checked })}
+      />
     </FormDialog>
   );
-}
-
-// Mounted only while open, so every opening starts from a fresh form built
-// from the props.
-export function AccountDialog(props) {
-  if (!props.open) return null;
-
-  return <AccountDialogContent key={props.account?.account_id} {...props} />;
 }

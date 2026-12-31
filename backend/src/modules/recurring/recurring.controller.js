@@ -3,10 +3,9 @@ import { randomUUID } from "node:crypto";
 import { query, transaction } from "../../database/db.js";
 import { todayIn } from "../../utils/dates.js";
 import { createError } from "../../utils/http-error.js";
-import {
-  assertAccountUsable,
-  assertCategoryUsable,
-} from "../transactions/transactions.controller.js";
+import { ok } from "../../utils/respond.js";
+import { assertAccountUsable } from "../accounts/accounts.service.js";
+import { assertCategoryUsable } from "../categories/categories.service.js";
 import { getPreferences, upsertUser } from "../users/users.service.js";
 import {
   clearScheduled,
@@ -42,14 +41,15 @@ const sendRecurring = async (req, res, preferences, createdId) => {
   const userId = req.user.sub;
   const posted = await runRecurring(userId, preferences);
 
-  res.status(createdId ? 201 : 200).json({
-    success: true,
-    data: {
+  ok(
+    res,
+    {
       ...(await fetchRecurring(userId)),
       posted,
       ...(createdId && { created: { recurring_rule_id: createdId } }),
     },
-  });
+    createdId ? 201 : 200,
+  );
 };
 
 const checkReferences = async (run, userId, body) => {
@@ -134,8 +134,7 @@ export const updateRule = async (req, res) => {
   const userId = req.user.sub;
   const preferences = await getPreferences(userId);
 
-  await transaction(async (client) => {
-    const run = (text, params) => client.query(text, params);
+  await transaction(async (run) => {
     const rule = await findRule(run, userId, ruleId);
     await checkReferences(run, userId, body);
 
@@ -178,8 +177,7 @@ export const setRuleStatus = async (req, res) => {
   const userId = req.user.sub;
   const preferences = await getPreferences(userId);
 
-  await transaction(async (client) => {
-    const run = (text, params) => client.query(text, params);
+  await transaction(async (run) => {
     const rule = await findRule(run, userId, ruleId);
     const { next, generated } = await reschedule(
       run,
@@ -211,8 +209,7 @@ export const deleteRule = async (req, res) => {
   const { ruleId } = req.validated.params;
   const userId = req.user.sub;
 
-  await transaction(async (client) => {
-    const run = (text, params) => client.query(text, params);
+  await transaction(async (run) => {
     const deleted = await deleteRuleForever(run, userId, ruleId);
     if (deleted.rowCount === 0) {
       throw createError("Recurring transaction not found.", 404);

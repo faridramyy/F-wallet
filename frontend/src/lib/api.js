@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 const readJson = async (response) => {
   try {
@@ -22,22 +22,19 @@ async function apiRequest(path, options) {
   return result;
 }
 
-// Shorthand for the JSON API:
-//
-//   const api = createApi();
-//   const { data } = await api.patch(`/accounts/${id}`, changes);
-export function createApi() {
-  const call = (method) => (path, body) =>
-    apiRequest(path, {
-      method,
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-    });
+const call = (method) => (path, body) =>
+  apiRequest(path, {
+    method,
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
 
-  return {
-    get: call("GET"),
-    post: call("POST"),
-    put: call("PUT"),
-    patch: call("PATCH"),
-    delete: call("DELETE"),
-  };
-}
+// The JSON API:
+//
+//   const { data } = await api.patch(`/accounts/${id}`, changes);
+export const api = {
+  get: call("GET"),
+  post: call("POST"),
+  put: call("PUT"),
+  patch: call("PATCH"),
+  delete: call("DELETE"),
+};

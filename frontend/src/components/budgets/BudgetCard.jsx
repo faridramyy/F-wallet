@@ -3,8 +3,10 @@ import { CalendarDays, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { useAppData } from "../providers/useAppData";
+import { allocatedCents } from "../../lib/analytics";
 import { describeRange } from "../../lib/date-ranges";
 import { formatCents } from "../../lib/formatters";
+import { plural } from "../../lib/text";
 
 export function BudgetCard({ budget, onEdit, onManageAllocations, onDelete }) {
   const { currency } = useAppData();
@@ -14,10 +16,7 @@ export function BudgetCard({ budget, onEdit, onManageAllocations, onDelete }) {
   });
   const allocations = budget.allocations ?? [];
 
-  const totalCents = allocations.reduce(
-    (total, allocation) => total + Number(allocation.allocated_cents ?? 0),
-    0,
-  );
+  const totalCents = allocatedCents(allocations);
 
   return (
     <div className="rounded-xl border border-border bg-card p-5 text-card-foreground transition-colors hover:border-ring">
@@ -64,8 +63,7 @@ export function BudgetCard({ budget, onEdit, onManageAllocations, onDelete }) {
 
       <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
         <span className="text-xs text-muted-foreground">
-          {allocations.length}{" "}
-          {allocations.length === 1 ? "category" : "categories"}
+          {plural(allocations.length, "category", "categories")}
         </span>
 
         <Button

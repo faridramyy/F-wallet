@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { query, transaction } from "../../database/db.js";
 import { addDays, todayIn } from "../../utils/dates.js";
 import { createReminder } from "../reminders/reminders.service.js";
-import { insertEntry } from "../transactions/transactions.controller.js";
+import { insertEntry } from "../transactions/transactions.service.js";
 import { isFinished, nextOccurrence } from "../../../../shared/schedule.js";
 
 // A rule creates its transactions ahead of time with status "scheduled" and
@@ -38,9 +38,7 @@ const ruleTitle = (rule) =>
   rule.description || rule.merchant || "Recurring transaction";
 
 const createOccurrences = (userId, ruleId, preferences, horizon) =>
-  transaction(async (client) => {
-    const run = (text, params) => client.query(text, params);
-
+  transaction(async (run) => {
     // Locked, so two runs at once can't both advance the rule.
     const { rows } = await run(
       `
@@ -128,9 +126,7 @@ const createOccurrences = (userId, ruleId, preferences, horizon) =>
   });
 
 const postOccurrence = (userId, row) =>
-  transaction(async (client) => {
-    const run = (text, params) => client.query(text, params);
-
+  transaction(async (run) => {
     const updated = await run(
       `
         UPDATE f_wallet.transactions

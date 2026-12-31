@@ -1,19 +1,18 @@
-import { useState } from "react";
 import { Wallet } from "lucide-react";
 
 import { FormDialog } from "../common/FormDialog";
 import { EmptyState } from "../ui/empty-state";
 import { Input } from "../ui/input";
 import { useNotifications } from "../providers/useNotifications";
+import { useFormDialog } from "../../hooks/useFormDialog";
 import { useAppData } from "../providers/useAppData";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { describeRange } from "../../lib/date-ranges";
 import {
   centsToInput,
   dollarsToCents,
   formatCents,
 } from "../../lib/formatters";
-import { allocationsBody, firstError } from "../../lib/validation";
+import { allocationsBody } from "../../lib/validation";
 
 function getInitialAmounts(budget) {
   return Object.fromEntries(
@@ -24,18 +23,27 @@ function getInitialAmounts(budget) {
   );
 }
 
-function BudgetAllocationDialogContent({
+// Render it only while it should be open.
+//   onSave({ allocations }) saves every limit of the budget
+export function BudgetAllocationDialog({
   budget,
   categories,
   onClose,
   onSave,
 }) {
-  const { toast, confirm } = useNotifications();
+  const { toast } = useNotifications();
   const { currency } = useAppData();
-
-  const [initialAmounts] = useState(() => getInitialAmounts(budget));
-  const [amounts, setAmounts] = useState(initialAmounts);
-  const [saving, setSaving] = useState(false);
+  // The form is { category id: amount }.
+  const {
+    form: amounts,
+    update,
+    save,
+    dialogProps,
+  } = useFormDialog({
+    initial: () => getInitialAmounts(budget),
+    noun: "allocation",
+    onClose,
+  });
 
   const expenseCategories = categories.filter(
     (category) => category.category_type === "expense" && !category.is_archived,
@@ -49,18 +57,7 @@ function BudgetAllocationDialogContent({
     0,
   );
 
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(amounts, initialAmounts),
-      confirm,
-      onClose,
-      noun: "allocation",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const allocations = [];
@@ -82,19 +79,13 @@ function BudgetAllocationDialogContent({
       }
     }
 
-    const problem = firstError(allocationsBody, { allocations });
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(allocations);
-      toast.success("Budget allocations saved.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save allocations.");
-      setSaving(false);
-    }
+    return save({
+      schema: allocationsBody,
+      body: { allocations },
+      send: onSave,
+      success: "Budget allocations saved.",
+      failure: "Unable to save allocations.",
+    });
   }
 
   return (
@@ -105,11 +96,10 @@ function BudgetAllocationDialogContent({
         budget.name ||
         describeRange({ from: budget.start_date, to: budget.end_date })
       }
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel="Save allocations"
       submitDisabled={expenseCategories.length === 0}
-      saving={saving}
     >
       {expenseCategories.length === 0 ? (
         <EmptyState
@@ -145,12 +135,9 @@ function BudgetAllocationDialogContent({
                   step="0.01"
                   inputMode="decimal"
                   value={amounts[category.category_id] ?? "0.00"}
-                  onChange={(event) => {
-                    setAmounts((current) => ({
-                      ...current,
-                      [category.category_id]: event.target.value,
-                    }));
-                  }}
+                  onChange={(event) =>
+                    update({ [category.category_id]: event.target.value })
+                  }
                 />
               </div>
             );
@@ -167,15 +154,5 @@ function BudgetAllocationDialogContent({
         </span>
       </div>
     </FormDialog>
-  );
-}
-
-// Mounted only while open, so every opening starts from a fresh form built
-// from the props.
-export function BudgetAllocationDialog(props) {
-  if (!props.open || !props.budget) return null;
-
-  return (
-    <BudgetAllocationDialogContent key={props.budget.budget_id} {...props} />
   );
 }

@@ -20,27 +20,13 @@ import { ProductDialog } from "../components/groceries/ProductDialog";
 import { StoreDialog } from "../components/groceries/StoreDialog";
 import { useNotifications } from "../components/providers/useNotifications";
 import { useAppData } from "../components/providers/useAppData";
-import { createApi } from "../lib/api";
-import { replaceById, removeById } from "../lib/collections";
-import { confirmDeleteForever } from "../lib/dialogs";
-import { formatCents } from "../lib/formatters";
+import { useGroceryActions } from "../hooks/useGroceryActions";
 import { getUnitKind, productLabel, summarizePrices } from "../lib/groceries";
 
-// Newest first, the order the API returns.
-const sortPrices = (list) =>
-  [...list].sort(
-    (a, b) =>
-      b.observed_on.localeCompare(a.observed_on) ||
-      b.created_at.localeCompare(a.created_at),
-  );
-
-const byName = (key) => (a, b) => a[key].localeCompare(b[key]);
-
 export function GroceriesPage() {
-  const api = createApi();
-  const { toast, confirm } = useNotifications();
+  const { toast } = useNotifications();
   // Loaded once at startup (see AppDataProvider); no fetching in this page.
-  const { currency, groceries, setGroceries } = useAppData();
+  const { currency, groceries } = useAppData();
   const { stores, products, prices } = groceries;
 
   const [activeTab, setActiveTab] = useState("best");
@@ -81,11 +67,12 @@ export function GroceriesPage() {
     );
   });
 
-  // Replaces one list inside the loaded data.
-  const update = (key, change) =>
-    setGroceries((current) => ({ ...current, [key]: change(current[key]) }));
-
-  // ------------------------------------------------------------- prices
+  const {
+    products: productActions,
+    stores: storeActions,
+    savePrice,
+    deletePrice,
+  } = useGroceryActions();
 
   function openLogPrice(defaults = {}) {
     if (activeProducts.length === 0) {
@@ -97,149 +84,22 @@ export function GroceriesPage() {
     setPriceDialog({ defaults });
   }
 
-  async function handleSavePrice(body) {
-    const editing = priceDialog?.item;
-
-    if (editing) {
-      const { data: result } = await api.patch(
-        `/groceries/prices/${editing.price_id}`,
-        body,
-      );
-      update("prices", (list) =>
-        sortPrices(replaceById(list, "price_id", result.price)),
-      );
-    } else {
-      const { data: result } = await api.post("/groceries/prices", body);
-      update("prices", (list) => sortPrices([result.price, ...list]));
-    }
-  }
-
-  async function handleDeletePrice(price) {
-    const product = productById.get(price.product_id);
-    const confirmed = await confirm({
-      title: "Delete price?",
-      description: `Delete the ${formatCents(price.price_cents, currency)} price of "${productLabel(product)}" at ${storeName(price.store_id)}? This can't be undone.`,
-      confirmText: "Delete price",
-      variant: "destructive",
+  const handleDeletePrice = (price) =>
+    deletePrice(price, {
+      product: productLabel(productById.get(price.product_id)),
+      store: storeName(price.store_id),
     });
 
-    if (!confirmed) return;
-
-    try {
-      await api.delete(`/groceries/prices/${price.price_id}`);
-      update("prices", (list) => removeById(list, "price_id", price.price_id));
-      toast.success("Price deleted.");
-    } catch (err) {
-      toast.error(err.message || "Unable to delete price.");
-    }
-  }
-
-  // ------------------------------------------- products and stores
-
-  // Save / archive / restore for products and stores, which work the same.
-  const manage = ({ key, path, idKey, nameKey, noun, dialog, sortKey }) => ({
-    async save(body) {
-      const editing = dialog?.item;
-      const { data: result } = editing
-        ? await api.patch(`/groceries/${path}/${editing[idKey]}`, body)
-        : await api.post(`/groceries/${path}`, body);
-
-      const saved = result[noun];
-      update(key, (list) =>
-        (editing ? replaceById(list, idKey, saved) : [...list, saved]).sort(
-          byName(sortKey),
-        ),
-      );
-    },
-
-    async archive(item) {
-      const confirmed = await confirm({
-        title: `Archive ${noun}?`,
-        description: `"${item[nameKey]}" will be hidden and can't get new prices. Its old prices are kept, and you can restore it later.`,
-        confirmText: `Archive ${noun}`,
-        variant: "destructive",
-      });
-
-      if (!confirmed) return;
-
-      try {
-        const { data: result } = await api.delete(
-          `/groceries/${path}/${item[idKey]}`,
-        );
-        update(key, (list) => replaceById(list, idKey, result[noun]));
-        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} archived.`);
-      } catch (err) {
-        toast.error(err.message || `Unable to archive ${noun}.`);
-      }
-    },
-
-    async restore(item) {
-      try {
-        const { data: result } = await api.post(
-          `/groceries/${path}/${item[idKey]}/restore`,
-        );
-        update(key, (list) => replaceById(list, idKey, result[noun]));
-        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} restored.`);
-      } catch (err) {
-        toast.error(err.message || `Unable to restore ${noun}.`);
-      }
-    },
-
-    async deleteForever(item) {
-      const confirmed = await confirmDeleteForever(confirm, {
-        name: item[nameKey],
-        consequence: "All of its logged prices are deleted too.",
-      });
-      if (!confirmed) return;
-
-      try {
-        await api.delete(`/groceries/${path}/${item[idKey]}/permanent`);
-        update(key, (list) => removeById(list, idKey, item[idKey]));
-        update("prices", (list) =>
-          list.filter((price) => price[idKey] !== item[idKey]),
-        );
-        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} deleted.`);
-      } catch (err) {
-        toast.error(err.message || `Unable to delete ${noun}.`);
-      }
-    },
-  });
-
-  const productActions = manage({
-    key: "products",
-    path: "products",
-    idKey: "product_id",
-    nameKey: "product_name",
-    noun: "product",
-    dialog: productDialog,
-    sortKey: "product_name",
-  });
-
-  const storeActions = manage({
-    key: "stores",
-    path: "stores",
-    idKey: "store_id",
-    nameKey: "store_name",
-    noun: "store",
-    dialog: storeDialog,
-    sortKey: "store_name",
-  });
-
-  // ------------------------------------------------------------ render
+  const logPriceButton = (
+    <Button onClick={() => openLogPrice()}>
+      <Plus />
+      Log price
+    </Button>
+  );
 
   const tabActions = {
-    best: (
-      <Button onClick={() => openLogPrice()}>
-        <Plus />
-        Log price
-      </Button>
-    ),
-    log: (
-      <Button onClick={() => openLogPrice()}>
-        <Plus />
-        Log price
-      </Button>
-    ),
+    best: logPriceButton,
+    log: logPriceButton,
     products: (
       <Button onClick={() => setProductDialog({})}>
         <Plus />
@@ -260,7 +120,6 @@ export function GroceriesPage() {
     <div className="space-y-6">
       <PageToolbar actions={tabActions[activeTab]}>
         <TabBar
-          variant="segmented"
           aria-label="Groceries view"
           value={activeTab}
           onValueChange={setActiveTab}
@@ -379,30 +238,33 @@ export function GroceriesPage() {
         />
       )}
 
-      <PriceDialog
-        open={priceDialog !== null}
-        price={priceDialog?.item ?? null}
-        defaults={priceDialog?.defaults}
-        products={products}
-        stores={stores}
-        currency={currency}
-        onClose={() => setPriceDialog(null)}
-        onSave={handleSavePrice}
-      />
+      {priceDialog && (
+        <PriceDialog
+          price={priceDialog.item}
+          defaults={priceDialog.defaults}
+          products={products}
+          stores={stores}
+          currency={currency}
+          onClose={() => setPriceDialog(null)}
+          onSave={(body) => savePrice(priceDialog.item, body)}
+        />
+      )}
 
-      <ProductDialog
-        open={productDialog !== null}
-        product={productDialog?.item ?? null}
-        onClose={() => setProductDialog(null)}
-        onSave={productActions.save}
-      />
+      {productDialog && (
+        <ProductDialog
+          product={productDialog.item}
+          onClose={() => setProductDialog(null)}
+          onSave={(body) => productActions.save(productDialog.item, body)}
+        />
+      )}
 
-      <StoreDialog
-        open={storeDialog !== null}
-        store={storeDialog?.item ?? null}
-        onClose={() => setStoreDialog(null)}
-        onSave={storeActions.save}
-      />
+      {storeDialog && (
+        <StoreDialog
+          store={storeDialog.item}
+          onClose={() => setStoreDialog(null)}
+          onSave={(body) => storeActions.save(storeDialog.item, body)}
+        />
+      )}
     </div>
   );
 }

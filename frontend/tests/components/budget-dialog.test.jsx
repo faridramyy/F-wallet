@@ -8,7 +8,7 @@ import { budget } from "../helpers/data";
 const open = (props = {}) => {
   const onSave = vi.fn(async () => {});
   const user = renderInApp(
-    <BudgetDialog open onSave={onSave} onClose={() => {}} {...props} />,
+    <BudgetDialog onSave={onSave} onClose={() => {}} {...props} />,
   );
   return { user, onSave };
 };

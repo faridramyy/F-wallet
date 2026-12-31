@@ -137,3 +137,22 @@ test("a permanent delete takes everything on the account with it", async () => {
   const saved = await ok("GET", `/categories/${category.category_id}`);
   assert.equal(saved.category.default_account_id, null);
 });
+
+test("editing, ordering and restoring keep the live balance", async () => {
+  const account = await newAccount();
+  await newTransaction({ account_id: account.account_id });
+  const path = `/accounts/${account.account_id}`;
+  const total = (item) => Number(item.entries_total_cents);
+
+  const edited = await ok("PATCH", path, { notes: "Main" });
+  assert.equal(total(edited.account), -1000);
+
+  const ordered = await ok("PATCH", "/accounts/order", {
+    account_ids: [account.account_id],
+  });
+  assert.equal(total(ordered.accounts[0]), -1000);
+
+  await ok("DELETE", path);
+  const restored = await ok("POST", `${path}/restore`);
+  assert.equal(total(restored.account), -1000);
+});

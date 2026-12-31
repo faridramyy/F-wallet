@@ -10,17 +10,10 @@ import { CategoryBlock } from "./CategoryBlock";
 import { CategoryDialog } from "./CategoryDialog";
 import { CategoryToolbar } from "./CategoryToolbar";
 import { CountLabel } from "../common/PageToolbar";
-import { useNotifications } from "../providers/useNotifications";
 import { useAppData } from "../providers/useAppData";
-import { createApi } from "../../lib/api";
-import { confirmDeleteForever } from "../../lib/dialogs";
-import { removeById, replaceById } from "../../lib/collections";
-import {
-  expenseCentsByCategory,
-  getMonthBudget,
-  getMonthContext,
-  inDateRange,
-} from "../../lib/analytics";
+import { updateLists, useRecordActions } from "../../hooks/useRecordActions";
+import { useSaveOrder } from "../../hooks/useSaveOrder";
+import { getMonthBudgetUse, getMonthContext } from "../../lib/analytics";
 import {
   buildCategoryTree,
   flattenCategoryTree,
@@ -30,8 +23,6 @@ import {
 
 // The Categories section: one switch for Expenses / Income / Archived.
 export function CategoriesTab({ section, onSectionChange }) {
-  const api = createApi();
-  const { toast, confirm } = useNotifications();
   const {
     categories,
     setCategories,
@@ -50,19 +41,18 @@ export function CategoriesTab({ section, onSectionChange }) {
   const filter = isArchived ? "expense" : view;
   // null = closed, {} = creating, { category } = editing
   const [dialog, setDialog] = useState(null);
-  const [savingOrder, setSavingOrder] = useState(false);
 
   const editingCategory = dialog?.category ?? null;
   // Top-level categories of the chosen type, each with its sub-categories.
   const tree = buildCategoryTree(categories, filter);
 
   const { current } = getMonthContext();
-  const { allocations, from, to } = getMonthBudget(
+  const { allocations, spent } = getMonthBudgetUse(
     budgets,
+    transactions,
     current.year,
     current.month,
   );
-  const spent = expenseCentsByCategory(inDateRange(transactions, from, to));
   // The current budget's use (this month's spending without a budget);
   // a parent's bar includes its sub-categories.
   const limits = Object.fromEntries(
@@ -81,85 +71,32 @@ export function CategoriesTab({ section, onSectionChange }) {
     accounts.map((a) => [a.account_id, a.account_name]),
   );
 
-  // CategoryDialog shows its own success/error messages; errors are rethrown.
-  async function handleSaveCategory(body) {
-    if (editingCategory) {
-      const { data } = await api.patch(
-        `/categories/${editingCategory.category_id}`,
-        body,
-      );
-      setCategories((current) =>
-        replaceById(current, "category_id", data.category),
-      );
-    } else {
-      const { data } = await api.post("/categories", body);
-      setCategories((current) => [...current, data.category]);
-    }
-  }
+  const actions = useRecordActions({
+    path: "/categories",
+    noun: "category",
+    idKey: "category_id",
+    nameKey: "category_name",
+    archiveNote: (name) =>
+      `Are you sure you want to archive "${name}"? It will no longer appear in your active categories.`,
+    deleteNote:
+      "Its transactions stay but become uncategorized, and it is removed from every budget.",
+    ...updateLists("category_id", setCategories, setArchivedCategories),
+    // Transactions and budgets changed too.
+    onDeleted: reload,
+  });
 
-  async function handleArchiveCategory(category) {
-    const confirmed = await confirm({
-      title: "Archive category?",
-      description: `Are you sure you want to archive "${category.category_name}"? It will no longer appear in your active categories.`,
-      confirmText: "Archive category",
-      variant: "destructive",
-    });
+  const { savingOrder, saveOrder } = useSaveOrder({
+    listKey: "categories",
+    noun: "category",
+    idKey: "category_id",
+    list: categories,
+    setList: setCategories,
+  });
 
-    if (!confirmed) return;
-
-    try {
-      const { data } = await api.delete(`/categories/${category.category_id}`);
-
-      setCategories((current) =>
-        removeById(current, "category_id", category.category_id),
-      );
-      // Newest archived first, matching the order the server returns.
-      setArchivedCategories((current) => [data.category, ...current]);
-      toast.success("Category archived.");
-    } catch (err) {
-      toast.error(err.message || "Unable to archive category.");
-    }
-  }
-
-  async function handleRestoreCategory(category) {
-    try {
-      const { data } = await api.post(
-        `/categories/${category.category_id}/restore`,
-      );
-
-      setArchivedCategories((current) =>
-        removeById(current, "category_id", category.category_id),
-      );
-      setCategories((current) => [...current, data.category]);
-      toast.success("Category restored.");
-    } catch (err) {
-      toast.error(err.message || "Unable to restore category.");
-    }
-  }
-
-  async function handleDeleteCategory(category) {
-    const confirmed = await confirmDeleteForever(confirm, {
-      name: category.category_name,
-      consequence:
-        "Its transactions stay but become uncategorized, and it is removed from every budget.",
-    });
-    if (!confirmed) return;
-
-    try {
-      await api.delete(`/categories/${category.category_id}/permanent`);
-      toast.success("Category deleted.");
-      // Transactions and budgets changed too.
-      reload();
-    } catch (err) {
-      toast.error(err.message || "Unable to delete category.");
-    }
-  }
-
-  // Optimistic reorder of one sibling list (top-level categories when
+  // Reorders one sibling list (top-level categories when
   // parentId is null). Parents move with their sub-categories; the other
-  // category type keeps its positions. Rolls back if saving fails.
-  async function handleReorder(parentId, from, to) {
-    const previous = categories;
+  // category type keeps its positions.
+  function handleReorder(parentId, from, to) {
     const reorderedVisible = flattenCategoryTree(
       moveWithinParent(tree, parentId, from, to),
     );
@@ -174,21 +111,7 @@ export function CategoriesTab({ section, onSectionChange }) {
       )
       .map((item, index) => ({ ...item, display_order: index }));
 
-    setCategories(reordered);
-    setSavingOrder(true);
-
-    try {
-      const { data } = await api.patch("/categories/order", {
-        category_ids: reordered.map((item) => item.category_id),
-      });
-
-      if (data.categories) setCategories(data.categories);
-    } catch (err) {
-      setCategories(previous);
-      toast.error(err.message || "Failed to save category order.");
-    } finally {
-      setSavingOrder(false);
-    }
+    saveOrder(reordered);
   }
 
   const openCreate = () => setDialog({});
@@ -208,7 +131,6 @@ export function CategoriesTab({ section, onSectionChange }) {
         }
       >
         <TabBar
-          variant="segmented"
           aria-label="Categories to show"
           value={view}
           onValueChange={setView}
@@ -242,8 +164,8 @@ export function CategoriesTab({ section, onSectionChange }) {
         <ArchivedList
           noun="category"
           plural="categories"
-          onRestore={handleRestoreCategory}
-          onDelete={handleDeleteCategory}
+          onRestore={actions.restore}
+          onDelete={actions.deleteForever}
           items={archivedCategories.map((category) => ({
             id: category.category_id,
             title: category.category_name,
@@ -291,7 +213,7 @@ export function CategoriesTab({ section, onSectionChange }) {
                   budgetUsage={budgetUsage}
                   currency={currency}
                   onEdit={(item) => setDialog({ category: item })}
-                  onArchive={handleArchiveCategory}
+                  onArchive={actions.archive}
                   onReorder={handleReorder}
                   disabled={savingOrder}
                 />
@@ -301,14 +223,15 @@ export function CategoriesTab({ section, onSectionChange }) {
         </>
       )}
 
-      <CategoryDialog
-        open={dialog !== null}
-        category={editingCategory}
-        categories={categories}
-        accounts={accounts}
-        onClose={() => setDialog(null)}
-        onSave={handleSaveCategory}
-      />
+      {dialog && (
+        <CategoryDialog
+          category={editingCategory}
+          categories={categories}
+          accounts={accounts}
+          onClose={() => setDialog(null)}
+          onSave={(body) => actions.save(editingCategory, body)}
+        />
+      )}
     </>
   );
 }

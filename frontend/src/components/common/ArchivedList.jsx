@@ -4,6 +4,7 @@ import { Button } from "../ui/button";
 import { EmptyState } from "../ui/empty-state";
 import { IconButton } from "../ui/icon-button";
 import { formatTimestamp } from "../../lib/formatters";
+import { capitalize } from "../../lib/text";
 
 // The "Archived" tab used by accounts and categories, and the "Deleted" tab
 // of transactions (verb="deleted").
@@ -17,8 +18,8 @@ export function ArchivedList({
   onRestore,
   onDelete,
 }) {
-  const Verb = verb[0].toUpperCase() + verb.slice(1);
-  const Plural = plural[0].toUpperCase() + plural.slice(1);
+  const Verb = capitalize(verb);
+  const Plural = capitalize(plural);
 
   return (
     <div className="space-y-3">

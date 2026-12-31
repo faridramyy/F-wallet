@@ -1,15 +1,12 @@
-import { useState } from "react";
-
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { Textarea } from "../ui/textarea";
-import { useNotifications } from "../providers/useNotifications";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
+import { useFormDialog } from "../../hooks/useFormDialog";
 import { CATEGORY_TYPE_OPTIONS } from "../../lib/options";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
-import { LIMITS, categoryBody, firstError } from "../../lib/validation";
+import { LIMITS, categoryBody } from "../../lib/validation";
 
 function getInitialForm(category) {
   return {
@@ -21,50 +18,24 @@ function getInitialForm(category) {
   };
 }
 
-function CategoryDialogContent({
+// Render it only while it should be open.
+//   category: the one to edit; omit to create one
+export function CategoryDialog({
   category,
   categories,
   accounts,
   onClose,
   onSave,
 }) {
-  const { toast, confirm } = useNotifications();
-
-  const [initialForm] = useState(() => getInitialForm(category));
-  const [form, setForm] = useState(initialForm);
-  const [saving, setSaving] = useState(false);
+  const { form, update, bind, bindSelect, save, dialogProps } = useFormDialog({
+    initial: () => getInitialForm(category),
+    noun: "category",
+    onClose,
+  });
 
   const isEditing = Boolean(category);
 
-  const updateField = (changes) => {
-    setForm((current) => ({ ...current, ...changes }));
-  };
-
-  const bind = (name) => ({
-    id: name,
-    value: form[name],
-    onChange: (event) => updateField({ [name]: event.target.value }),
-  });
-
-  // Props for a <Select> bound to form[name].
-  const bindSelect = (name) => ({
-    id: name,
-    value: form[name],
-    onValueChange: (value) => updateField({ [name]: value }),
-  });
-
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose,
-      noun: "category",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const body = {
@@ -75,30 +46,22 @@ function CategoryDialogContent({
       notes: form.notes.trim() || null,
     };
 
-    const problem = firstError(categoryBody.create, body);
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-
-      toast.success(isEditing ? "Category updated." : "Category created.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save category.");
-      setSaving(false);
-    }
+    save({
+      schema: categoryBody.create,
+      body,
+      send: onSave,
+      success: isEditing ? "Category updated." : "Category created.",
+      failure: "Unable to save category.",
+    });
   }
 
   return (
     <FormDialog
       title={isEditing ? "Edit category" : "New category"}
       description="Organize your income and expenses."
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Create category"}
-      saving={saving}
     >
       <Field label="Category name" htmlFor="category_name">
         <Input
@@ -115,7 +78,7 @@ function CategoryDialogContent({
           options={CATEGORY_TYPE_OPTIONS}
           // A parent of the other type is no longer valid.
           onValueChange={(value) =>
-            updateField({ category_type: value, parent_category_id: "" })
+            update({ category_type: value, parent_category_id: "" })
           }
         />
       </Field>
@@ -143,12 +106,4 @@ function CategoryDialogContent({
       </Field>
     </FormDialog>
   );
-}
-
-// Mounted only while open, so every opening starts from a fresh form built
-// from the props.
-export function CategoryDialog(props) {
-  if (!props.open) return null;
-
-  return <CategoryDialogContent key={props.category?.category_id} {...props} />;
 }

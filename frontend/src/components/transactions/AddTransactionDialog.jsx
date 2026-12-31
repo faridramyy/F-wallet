@@ -1,37 +1,23 @@
-import { useState } from "react";
-import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowRight,
-  ArrowUpRight,
-  Plus,
-} from "lucide-react";
+import { todayKey } from "../../lib/date-keys";
+import { ArrowRight } from "lucide-react";
 
 import { AmountField } from "./AmountField";
+import { NeedsAccountNote } from "./NeedsAccountNote";
+import { NoteField } from "./NoteField";
 import { FormDialog } from "../common/FormDialog";
-import { Button } from "../ui/button";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { TabBar } from "../ui/tab-bar";
-import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
+import { useFormDialog } from "../../hooks/useFormDialog";
+import { pickCategory } from "../../lib/categories";
+import { INVALID_AMOUNT } from "../../lib/dialogs";
+import { capitalize } from "../../lib/text";
+import { TYPE_TABS } from "../../lib/transaction-kinds";
 import { centsToInput, dollarsToCents } from "../../lib/formatters";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
-import { todayKey } from "../../lib/date-ranges";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
-import {
-  LIMITS,
-  firstError,
-  transactionBody,
-  transferBody,
-} from "../../lib/validation";
-
-const TYPE_TABS = {
-  expense: { value: "expense", label: "Expense", icon: ArrowUpRight },
-  income: { value: "income", label: "Income", icon: ArrowDownLeft },
-  transfer: { value: "transfer", label: "Transfer", icon: ArrowLeftRight },
-};
+import { LIMITS, transactionBody, transferBody } from "../../lib/validation";
 
 // Income and expense can switch into each other; a transfer stays a transfer.
 function typeTabsFor(transaction) {
@@ -97,34 +83,35 @@ function toPayload(form, amountCents) {
   };
 }
 
-const NOUNS = { expense: "expense", income: "income", transfer: "transfer" };
-
 const DESCRIPTIONS = {
   expense: "Money you spent.",
   income: "Money you received.",
   transfer: "Money moved between your own accounts, like paying a credit card.",
 };
 
+// Render it only while it should be open.
+//   transaction: the one to edit, or null for a new one
 //   onSave(body, { isTransfer }) saves a new or changed transaction
-function AddTransactionDialogContent({
-  onOpenChange,
+export function AddTransactionDialog({
+  onClose,
   onSave,
   transaction = null,
   accounts = [],
   categories = [],
 }) {
-  const { toast, confirm } = useNotifications();
-
-  const [initialForm] = useState(() => getInitialForm(transaction, accounts));
-  const [form, setForm] = useState(initialForm);
-  const [showNotes, setShowNotes] = useState(Boolean(initialForm.notes));
-  const [saving, setSaving] = useState(false);
+  const { toast } = useNotifications();
+  const { form, initialForm, update, bind, bindSelect, save, dialogProps } =
+    useFormDialog({
+      initial: () => getInitialForm(transaction, accounts),
+      // The type can change while the form is open.
+      noun: (current) => current.transaction_type,
+      onClose,
+    });
 
   const type = form.transaction_type;
   const isEditing = Boolean(transaction);
   const isTransfer = type === "transfer";
   const tabs = typeTabsFor(transaction);
-  const close = () => onOpenChange(false);
 
   const account = accounts.find((a) => a.account_id === form.account_id);
 
@@ -148,10 +135,6 @@ function AddTransactionDialogContent({
     accounts.filter((a) => a.account_id !== form.account_id),
   );
 
-  function updateField(changes) {
-    setForm((current) => ({ ...current, ...changes }));
-  }
-
   function changeType(nextType) {
     // A category belongs to one type, so it is cleared on every switch.
     const changes = { transaction_type: nextType, category_id: "" };
@@ -163,89 +146,39 @@ function AddTransactionDialogContent({
         "";
     }
 
-    updateField(changes);
-  }
-
-  // Picking a category also picks its default account, when it has one that
-  // is still active. The account can still be changed afterwards.
-  function changeCategory(categoryId) {
-    const category = categories.find((c) => c.category_id === categoryId);
-    const defaultAccount = accounts.find(
-      (a) => a.account_id === category?.default_account_id,
-    );
-
-    updateField({
-      category_id: categoryId,
-      ...(defaultAccount && { account_id: defaultAccount.account_id }),
-    });
+    update(changes);
   }
 
   function changeFromAccount(accountId) {
-    updateField({
+    update({
       account_id: accountId,
       ...(accountId === form.to_account_id && { to_account_id: "" }),
     });
   }
 
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose: close,
-      noun: NOUNS[type],
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const amountCents = dollarsToCents(form.amount);
 
     if (amountCents === null) {
-      return toast.error("Enter a valid amount, for example 12.50.");
-    }
-
-    let body = toPayload(form, amountCents);
-
-    // When editing, send only what changed (this is what PATCH is for). It
-    // also means an untouched archived category is never re-validated.
-    if (isEditing) {
-      const original = toPayload(initialForm, Number(transaction.amount_cents));
-
-      body = Object.fromEntries(
-        Object.entries(body).filter(([key, value]) => value !== original[key]),
-      );
-
-      if (Object.keys(body).length === 0) {
-        close();
-        return;
-      }
+      return toast.error(INVALID_AMOUNT);
     }
 
     const rules = isTransfer ? transferBody : transactionBody;
-    const problem = firstError(isEditing ? rules.update : rules.create, body);
-    if (problem) return toast.error(problem);
 
-    setSaving(true);
-
-    try {
-      await onSave(body, { isTransfer });
-      const label = isTransfer
-        ? "Transfer"
-        : type === "income"
-          ? "Income"
-          : "Expense";
-      toast.success(`${label} ${isEditing ? "updated" : "added"}.`);
-      close();
-    } catch (err) {
-      toast.error(err.message || "Unable to save transaction.");
-      setSaving(false);
-    }
+    return save({
+      schema: isEditing ? rules.update : rules.create,
+      body: toPayload(form, amountCents),
+      // An untouched archived category is not sent, so never re-validated.
+      original:
+        transaction && toPayload(initialForm, Number(transaction.amount_cents)),
+      send: (body) => onSave(body, { isTransfer }),
+      success: `${capitalize(type)} ${isEditing ? "updated" : "added"}.`,
+      failure: "Unable to save transaction.",
+    });
   }
 
-  const noun = NOUNS[type];
   const needsAccounts = isTransfer
     ? accounts.length < 2
     : accounts.length === 0;
@@ -253,17 +186,15 @@ function AddTransactionDialogContent({
   return (
     <FormDialog
       size="lg"
-      title={isEditing ? `Edit ${noun}` : "Add transaction"}
+      title={isEditing ? `Edit ${type}` : "Add transaction"}
       description={DESCRIPTIONS[type]}
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
-      submitLabel={isEditing ? "Save changes" : `Add ${noun}`}
+      submitLabel={isEditing ? "Save changes" : `Add ${type}`}
       submitDisabled={needsAccounts}
-      saving={saving}
     >
       {tabs.length > 1 && (
         <TabBar
-          variant="segmented"
           aria-label="Transaction type"
           value={type}
           onValueChange={changeType}
@@ -272,16 +203,16 @@ function AddTransactionDialogContent({
       )}
 
       {needsAccounts && (
-        <p className="rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
+        <NeedsAccountNote>
           {isTransfer
             ? "A transfer needs two accounts. Create another one on the Accounts page first."
-            : "You need an account first. Create one on the Accounts page."}
-        </p>
+            : undefined}
+        </NeedsAccountNote>
       )}
 
       <AmountField
         value={form.amount}
-        onValueChange={(amount) => updateField({ amount })}
+        onValueChange={(amount) => update({ amount })}
         currency={account?.currency}
       />
 
@@ -289,8 +220,7 @@ function AddTransactionDialogContent({
         <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
           <Field label="From" htmlFor="account_id">
             <Select
-              id="account_id"
-              value={form.account_id}
+              {...bindSelect("account_id")}
               options={accountOptions(accounts)}
               placeholder="Choose an account"
               onValueChange={changeFromAccount}
@@ -304,11 +234,9 @@ function AddTransactionDialogContent({
 
           <Field label="To" htmlFor="to_account_id">
             <Select
-              id="to_account_id"
-              value={form.to_account_id}
+              {...bindSelect("to_account_id")}
               options={toAccountOptions}
               placeholder="Choose an account"
-              onValueChange={(value) => updateField({ to_account_id: value })}
             />
           </Field>
         </div>
@@ -316,10 +244,11 @@ function AddTransactionDialogContent({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Category" htmlFor="category_id">
             <Select
-              id="category_id"
-              value={form.category_id}
+              {...bindSelect("category_id")}
               options={categorySelectOptions}
-              onValueChange={changeCategory}
+              onValueChange={(id) =>
+                update(pickCategory(id, categories, accounts))
+              }
             />
           </Field>
 
@@ -328,11 +257,9 @@ function AddTransactionDialogContent({
             htmlFor="account_id"
           >
             <Select
-              id="account_id"
-              value={form.account_id}
+              {...bindSelect("account_id")}
               options={accountOptions(accounts)}
               placeholder="Choose an account"
-              onValueChange={(value) => updateField({ account_id: value })}
             />
           </Field>
         </div>
@@ -340,38 +267,22 @@ function AddTransactionDialogContent({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Date" htmlFor="transaction_date">
-          <Input
-            id="transaction_date"
-            required
-            type="date"
-            value={form.transaction_date}
-            onChange={(event) =>
-              updateField({ transaction_date: event.target.value })
-            }
-          />
+          <Input {...bind("transaction_date")} required type="date" />
         </Field>
 
         {type === "expense" ? (
           <Field label="Merchant" htmlFor="merchant">
             <Input
-              id="merchant"
+              {...bind("merchant")}
               maxLength={LIMITS.merchant}
-              value={form.merchant}
-              onChange={(event) =>
-                updateField({ merchant: event.target.value })
-              }
               placeholder="e.g. Metro"
             />
           </Field>
         ) : (
           <Field label="Description" htmlFor="description">
             <Input
-              id="description"
+              {...bind("description")}
               maxLength={LIMITS.description}
-              value={form.description}
-              onChange={(event) =>
-                updateField({ description: event.target.value })
-              }
               placeholder={isTransfer ? "e.g. Card payment" : "e.g. Salary"}
             />
           </Field>
@@ -381,54 +292,14 @@ function AddTransactionDialogContent({
       {type === "expense" && (
         <Field label="Description" htmlFor="description">
           <Input
-            id="description"
+            {...bind("description")}
             maxLength={LIMITS.description}
-            value={form.description}
-            onChange={(event) =>
-              updateField({ description: event.target.value })
-            }
             placeholder="e.g. Weekly groceries"
           />
         </Field>
       )}
 
-      {showNotes ? (
-        <Field label="Notes" htmlFor="notes">
-          <Textarea
-            id="notes"
-            maxLength={LIMITS.notes}
-            rows={2}
-            value={form.notes}
-            onChange={(event) => updateField({ notes: event.target.value })}
-            placeholder="Anything else to remember"
-            autoFocus={!initialForm.notes}
-          />
-        </Field>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-2 text-muted-foreground"
-          onClick={() => setShowNotes(true)}
-        >
-          <Plus />
-          Add a note
-        </Button>
-      )}
+      <NoteField {...bind("notes")} />
     </FormDialog>
-  );
-}
-
-// Mounted only while open, so every opening starts from a fresh form built
-// from the props.
-export function AddTransactionDialog(props) {
-  if (!props.open) return null;
-
-  return (
-    <AddTransactionDialogContent
-      key={props.transaction?.transaction_id ?? "new"}
-      {...props}
-    />
   );
 }

@@ -1,11 +1,12 @@
 import { query } from "../../database/db.js";
-import { notify } from "../../middleware/token-requests.js";
 import { todayIn } from "../../utils/dates.js";
 import { createError } from "../../utils/http-error.js";
 import { LIMITS } from "../../../../shared/validation.js";
+import { fetchAccounts } from "../accounts/accounts.service.js";
+import { notify } from "../reminders/reminders.service.js";
 import { getPreferences } from "../users/users.service.js";
 import { matchAccount, parseAmount } from "./apple-pay.js";
-import { insertTransaction } from "./transactions.controller.js";
+import { createIncomeOrExpense } from "./transactions.service.js";
 
 // The category last used for this merchant, if it is still active.
 const categoryForMerchant = async (userId, merchant) => {
@@ -48,15 +49,7 @@ export const createApplePayTransaction = async (req, res) => {
     throw createError(`"${amount}" is not an amount above zero.`, 400);
   }
 
-  const { rows: accounts } = await query(
-    `
-      SELECT account_id, account_name, institution_name, card_last_four
-      FROM f_wallet.accounts
-      WHERE user_id = $1 AND is_archived = FALSE
-    `,
-    [userId],
-  );
-
+  const accounts = await fetchAccounts(userId);
   const matched = matchAccount(card, accounts);
   const account =
     matched ?? accounts.find((item) => item.account_id === fallbackId);
@@ -74,19 +67,15 @@ export const createApplePayTransaction = async (req, res) => {
   }
 
   const { timezone } = await getPreferences(userId);
-  const created = await insertTransaction(
-    userId,
-    {
-      transaction_type: "expense",
-      account_id: account.account_id,
-      category_id:
-        (await categoryForMerchant(userId, merchant)) ?? category_id ?? null,
-      amount_cents: amountCents,
-      transaction_date: todayIn(timezone),
-      merchant,
-    },
-    req.user.apiTokenId ? "iphone_shortcut" : "manual",
-  );
+  const created = await createIncomeOrExpense(req.user, {
+    transaction_type: "expense",
+    account_id: account.account_id,
+    category_id:
+      (await categoryForMerchant(userId, merchant)) ?? category_id ?? null,
+    amount_cents: amountCents,
+    transaction_date: todayIn(timezone),
+    merchant,
+  });
 
   // Saved already, so a failure here must not make the phone try again.
   if (card && !matched) {

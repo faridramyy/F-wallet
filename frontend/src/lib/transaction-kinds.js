@@ -34,4 +34,11 @@ const KINDS = {
   refund: { icon: Undo2, sign: "+", ...TONES.income },
 };
 
+// The types a form can switch between, for <TabBar>.
+export const TYPE_TABS = {
+  expense: { value: "expense", label: "Expense", icon: KINDS.expense.icon },
+  income: { value: "income", label: "Income", icon: KINDS.income.icon },
+  transfer: { value: "transfer", label: "Transfer", icon: KINDS.transfer.icon },
+};
+
 export const getTransactionKind = (type) => KINDS[type] ?? KINDS.expense;

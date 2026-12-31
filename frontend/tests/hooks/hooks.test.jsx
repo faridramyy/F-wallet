@@ -1,7 +1,9 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
+import { NotificationProvider } from "@/components/providers/NotificationProvider";
 import { useApiData } from "@/hooks/useApiData";
+import { useSaveOrder } from "@/hooks/useSaveOrder";
 import { getStoredTheme, useTheme } from "@/hooks/useTheme";
 import { fakeApi } from "../helpers/app";
 
@@ -51,4 +53,26 @@ test("useApiData gives the data, or the reason it failed", async () => {
 
   const bad = renderHook(() => useApiData("/bad"));
   await waitFor(() => expect(bad.result.current.error).toBe("Nope"));
+});
+
+test("a dragged order goes back when saving fails", async () => {
+  fakeApi({ "PATCH /accounts/order": new Error("Nope") });
+  const list = [{ account_id: "a" }, { account_id: "b" }];
+  const setList = vi.fn();
+  const { result } = renderHook(
+    () =>
+      useSaveOrder({
+        listKey: "accounts",
+        noun: "account",
+        idKey: "account_id",
+        list,
+        setList,
+      }),
+    { wrapper: NotificationProvider },
+  );
+
+  await act(() => result.current.saveOrder([list[1], list[0]]));
+
+  expect(setList.mock.calls).toEqual([[[list[1], list[0]]], [list]]);
+  expect(result.current.savingOrder).toBe(false);
 });

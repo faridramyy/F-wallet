@@ -2,6 +2,7 @@ import { PiggyBank, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 
 import { StatCard, StatGrid } from "../ui/stat-card";
 import { formatCents, formatPercent } from "../../lib/formatters";
+import { plural } from "../../lib/text";
 import { percentChange } from "../../lib/analytics";
 
 // The dashboard's four headline numbers for the chosen month. Changes
@@ -24,17 +25,15 @@ export function OverviewCards({
   const money = (cents) => formatCents(cents, currency);
 
   // "3 expenses in October" / "No spending in October"
-  const countCaption = (count, singular, plural, none) =>
-    count === 0
-      ? `${none} ${period}`
-      : `${count} ${count === 1 ? singular : plural} ${period}`;
+  const countCaption = (count, noun, none) =>
+    count === 0 ? `${none} ${period}` : `${plural(count, noun)} ${period}`;
 
   return (
     <StatGrid>
       <StatCard
         label="Net worth"
         value={money(netWorthCents)}
-        description={`Across ${accountCount} account${accountCount === 1 ? "" : "s"}`}
+        description={`Across ${plural(accountCount, "account")}`}
         icon={Wallet}
       />
       <StatCard
@@ -50,12 +49,7 @@ export function OverviewCards({
         description={
           lastMonthToDate.income > 0
             ? undefined
-            : countCaption(
-                thisMonth.incomeCount,
-                "payment",
-                "payments",
-                "No income",
-              )
+            : countCaption(thisMonth.incomeCount, "payment", "No income")
         }
       />
       <StatCard
@@ -71,12 +65,7 @@ export function OverviewCards({
         description={
           lastMonthToDate.expense > 0
             ? undefined
-            : countCaption(
-                thisMonth.expenseCount,
-                "expense",
-                "expenses",
-                "No spending",
-              )
+            : countCaption(thisMonth.expenseCount, "expense", "No spending")
         }
       />
       <StatCard

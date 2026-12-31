@@ -13,6 +13,7 @@ are in `components/ui`; some are built on Base UI.
 | `/categories`   | `pages/CategoryPage.jsx`     |
 | `/groceries`    | `pages/GroceriesPage.jsx`    |
 | `/settings`     | `pages/SettingsPage.jsx`     |
+| anything else   | `pages/NotFoundPage.jsx`     |
 
 `/transactions?account=<id>` opens the list filtered to one account. That is
 where a card on the Accounts page leads.
@@ -29,8 +30,22 @@ a change they update that shared copy, so all pages stay the same without
 loading again. Data only one tab needs (reports, deleted transactions, the
 activity log) is loaded by that tab with `useApiData`.
 
-`lib/api.js` sends the requests and turns an error answer into an `Error` with
+`api` in `lib/api.js` sends the requests and turns an error answer into an `Error` with
 its message, which the page shows as a toast.
+
+## Shared behaviour
+
+| Use                                  | For                                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `useFormDialog` with `FormDialog`    | A form in a dialog: fields, checks, saving, unsaved changes                |
+| `useAction`                          | Anything that asks first, calls the API and shows a toast                  |
+| `useRecordActions`                   | Save, archive, restore and delete (accounts, categories, products, stores) |
+| `useGroceryActions`                  | Every change to the grocery data                                           |
+| `useSaveOrder` with `SortableList`   | Dragging to reorder                                                        |
+| `useApiData`                         | Data only one tab needs                                                    |
+| `components/common`, `components/ui` | Look here before writing a new part                                        |
+
+Render a form dialog only while it is open, so it always starts fresh.
 
 ## Where to look
 
@@ -41,7 +56,8 @@ its message, which the page shows as a toast.
 | Categories inside categories            | `lib/categories.js`                        |
 | Coming recurring transactions           | `lib/recurring.js`, `shared/schedule.js`   |
 | Filters on the transactions page        | `lib/transaction-filters.js`               |
-| How money, dates and titles are written | `lib/formatters.js`                        |
+| How money, dates and titles are written | `lib/formatters.js`, `lib/text.js`         |
+| Days and months as text (`2026-11-22`)  | `lib/date-keys.js`                         |
 | Colors, light and dark theme            | `index.css`                                |
 | Icon and color of each transaction type | `lib/transaction-kinds.js`                 |
 | Dragging to reorder                     | `components/common/SortableList.jsx`       |

@@ -2,7 +2,8 @@
 // dashboard charts. All money is in integer cents.
 
 import { budgetPeriod } from "./budget-period";
-import { userNow } from "./date-settings";
+import { monthKey } from "./date-keys";
+import { pad, userNow } from "./date-settings";
 import { formatMonthShort } from "./formatters";
 
 // The dashboard can look back this many months (including this one), and
@@ -13,11 +14,6 @@ export const SELECTABLE_MONTHS = 12;
 export const FUTURE_MONTHS = 12;
 export const CASH_FLOW_MONTHS = 12;
 export const HISTORY_MONTHS = SELECTABLE_MONTHS + CASH_FLOW_MONTHS - 1;
-
-const pad = (value) => String(value).padStart(2, "0");
-
-// "YYYY-MM" for a year and 1-based month.
-export const monthKey = (year, month) => `${year}-${pad(month)}`;
 
 export const daysInMonth = (year, month) => new Date(year, month, 0).getDate();
 
@@ -240,6 +236,10 @@ export function niceScale(value, tickCount = 4) {
   };
 }
 
+// What a budget's category limits add up to.
+export const allocatedCents = (allocations) =>
+  allocations.reduce((sum, a) => sum + Number(a.allocated_cents ?? 0), 0);
+
 // The budget for a month: the one covering today for the current month, the
 // first one touching the month otherwise. `from` and `to` are the dates its
 // limits apply to (for a budget that resets monthly, the period starting in
@@ -273,9 +273,19 @@ export function getMonthBudget(budgets, year, month) {
     budget,
     ...period,
     allocations,
-    totalCents: allocations.reduce(
-      (sum, a) => sum + Number(a.allocated_cents ?? 0),
-      0,
+    totalCents: allocatedCents(allocations),
+  };
+}
+
+// The budget for a month (see getMonthBudget) with `spent`: the spending per
+// category id in the dates it covers.
+export function getMonthBudgetUse(budgets, transactions, year, month) {
+  const budget = getMonthBudget(budgets, year, month);
+
+  return {
+    ...budget,
+    spent: expenseCentsByCategory(
+      inDateRange(transactions, budget.from, budget.to),
     ),
   };
 }
@@ -288,7 +298,7 @@ export const inDateRange = (transactions, from, to) =>
 
 // Spending (expenses minus refunds) per category id, with no folding,
 // unlike spendingByCategory. Uncategorized is left out.
-export function expenseCentsByCategory(transactions) {
+function expenseCentsByCategory(transactions) {
   const spending = {};
 
   for (const t of transactions) {
@@ -305,18 +315,18 @@ export function expenseCentsByCategory(transactions) {
 // covering today, most used first.
 export function budgetAlerts(budgets, transactions) {
   const { current } = getMonthContext();
-  const { allocations, from, to } = getMonthBudget(
+  const { allocations, spent } = getMonthBudgetUse(
     budgets,
+    transactions,
     current.year,
     current.month,
   );
-  const spending = expenseCentsByCategory(inDateRange(transactions, from, to));
 
   return allocations
     .map((a) => ({
       id: a.category_id,
       name: a.category_name,
-      spentCents: spending[a.category_id] ?? 0,
+      spentCents: spent[a.category_id] ?? 0,
       limitCents: Number(a.allocated_cents ?? 0),
     }))
     .filter((a) => a.limitCents > 0 && a.spentCents >= a.limitCents * 0.8)

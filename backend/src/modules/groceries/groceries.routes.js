@@ -3,22 +3,22 @@ import { Router } from "express";
 import requireAuth from "../../middleware/auth.js";
 import validate from "../../middleware/validate.js";
 
+import { getGroceries } from "./groceries.controller.js";
 import {
-  getGroceries,
-  createStore,
-  updateStore,
   archiveStore,
-  restoreStore,
+  createStore,
   deleteStoreForever,
-  createProduct,
-  updateProduct,
+  restoreStore,
+  updateStore,
+} from "./stores.controller.js";
+import {
   archiveProduct,
-  restoreProduct,
+  createProduct,
   deleteProductForever,
-  createPrice,
-  updatePrice,
-  deletePrice,
-} from "./groceries.controller.js";
+  restoreProduct,
+  updateProduct,
+} from "./products.controller.js";
+import { createPrice, deletePrice, updatePrice } from "./prices.controller.js";
 
 import {
   createStoreSchema,

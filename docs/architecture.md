@@ -19,10 +19,12 @@ themselves when their code changes.
 | --------------------------------- | --------------------------------------------------------------- |
 | `frontend/src/pages`              | One file per page                                               |
 | `frontend/src/components`         | Parts of the pages, one folder per subject; `ui` has the basics |
+| `frontend/src/hooks`              | Behaviour shared by components: forms, actions, loading         |
 | `frontend/src/lib`                | Calculations and formatting, without any React                  |
-| `backend/src/modules`             | One folder per subject: routes, controller, request rules       |
+| `backend/src/modules`             | One folder per subject, see below                               |
 | `backend/src/middleware`          | Steps that run around requests: user, checks, errors            |
-| `backend/src/database`            | Connection, migrations                                          |
+| `backend/src/database`            | Connection, migrations, the saved order of lists                |
+| `backend/src/utils`               | Answers, errors, dates and SQL pieces used by every module      |
 | `shared`                          | Rules used by both sides                                        |
 | `backend/tests`, `frontend/tests` | Tests                                                           |
 | `data`                            | Your database and backups; ignored by git                       |
@@ -30,6 +32,17 @@ themselves when their code changes.
 `shared` has two files. `validation.js` holds the rules for every form, so the
 browser and the API refuse the same things. `schedule.js` works out the dates
 of recurring transactions, so the calendar shows the dates the API will use.
+
+A folder in `modules` has up to four kinds of file:
+
+- `*.routes.js`: the addresses, and which check and handler each one uses
+- `*.schema.js`: what a request may contain
+- `*.controller.js`: the handlers, one per address
+- `*.service.js`: SQL and calculations that other modules use too
+
+Handlers throw `createError(message, status)` and Express passes it on, so they
+need no `try`. SQL helpers take `run`: `query`, or the function `transaction()`
+gives, so the same helper works inside and outside a database transaction.
 
 ## What happens to a request
 

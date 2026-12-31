@@ -96,3 +96,7 @@ were merged into the first file. Do not reuse these exact names:
 `002_api_token_last_four`, `003_grocery_prices`, `004_budget_dates`,
 `005_migration_history_access`, `006_feature_access`,
 `007_budget_monthly_reset`.
+
+Backups from before 31 December 2026 still have 12 columns that were removed
+that day because nothing used them. Restoring one brings them back, which does
+no harm.

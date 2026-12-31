@@ -1,203 +1,121 @@
 import { randomUUID } from "node:crypto";
+
 import { query, transaction } from "../../database/db.js";
+import {
+  nextDisplayOrder,
+  saveDisplayOrder,
+} from "../../database/display-order.js";
 import { conflictOnDuplicate, createError } from "../../utils/http-error.js";
+import { pickUpdate } from "../../utils/patch.js";
+import { ok } from "../../utils/respond.js";
+import { setClause } from "../../utils/sql.js";
+import { assertAccountUsable } from "../accounts/accounts.service.js";
 import { upsertUser } from "../users/users.service.js";
+import {
+  categoryColumns,
+  fetchArchivedCategories,
+  fetchCategories,
+  findCategory,
+} from "./categories.service.js";
 
-export const categoryColumns = `
-  category_id,
-  category_name,
-  category_type,
-  parent_category_id,
-  default_account_id,
-  display_order,
-  is_archived,
-  archived_at,
-  notes,
-  created_at,
-  updated_at
-`;
+const CONFLICT = "A category with this name already exists.";
 
-// A duplicate name/position/month becomes a 409 instead of a 500.
-const handleControllerError = conflictOnDuplicate(
-  "A category with this name already exists.",
-);
+const findActive = async (run, userId, categoryId) => {
+  const category = await findCategory(run, userId, categoryId);
+  if (!category || category.is_archived) {
+    throw createError("Category not found.", 404);
+  }
+  return category;
+};
 
-// Validate parent category and default account ownership.
-const validateCategoryReferences = async (
-  client,
-  {
-    userId,
-    categoryType,
-    parentCategoryId,
-    defaultAccountId,
-    currentCategoryId = null,
-  },
+// Checks a category's parent and default account.
+const assertReferencesUsable = async (
+  run,
+  userId,
+  { categoryId = null, type, parentId, defaultAccountId },
 ) => {
-  // Validate the parent and walk its ancestry to prevent circular hierarchies.
-  if (parentCategoryId) {
-    let currentParentId = parentCategoryId;
-    const visited = new Set();
+  // Walk up the parents, so a category never ends up inside itself.
+  const visited = new Set();
+  let currentId = parentId;
 
-    while (currentParentId) {
-      if (currentParentId === currentCategoryId) {
-        throw createError(
-          "A category cannot be its own parent or descendant.",
-          400,
-        );
-      }
-
-      if (visited.has(currentParentId)) {
-        throw createError(
-          "The existing category hierarchy contains a circular relationship.",
-          400,
-        );
-      }
-
-      visited.add(currentParentId);
-
-      const parentResult = await client.query(
-        `
-          SELECT
-            category_id,
-            category_type,
-            parent_category_id,
-            is_archived
-          FROM f_wallet.categories
-          WHERE category_id = $1
-            AND user_id = $2
-        `,
-        [currentParentId, userId],
+  while (currentId) {
+    if (currentId === categoryId) {
+      throw createError(
+        "A category cannot be its own parent or descendant.",
+        400,
       );
-
-      if (parentResult.rowCount === 0) {
-        throw createError("Parent category not found.", 404);
-      }
-
-      const parent = parentResult.rows[0];
-
-      if (parent.is_archived) {
-        throw createError(
-          "An archived category cannot be used as a parent.",
-          400,
-        );
-      }
-
-      if (parent.category_type !== categoryType) {
-        throw createError(
-          "A subcategory must have the same type as its parent.",
-          400,
-        );
-      }
-
-      currentParentId = parent.parent_category_id;
     }
+
+    if (visited.has(currentId)) {
+      throw createError(
+        "The existing category hierarchy contains a circular relationship.",
+        400,
+      );
+    }
+
+    visited.add(currentId);
+
+    const parent = await findCategory(run, userId, currentId);
+
+    if (!parent) throw createError("Parent category not found.", 404);
+
+    if (parent.is_archived) {
+      throw createError(
+        "An archived category cannot be used as a parent.",
+        400,
+      );
+    }
+
+    if (parent.category_type !== type) {
+      throw createError(
+        "A subcategory must have the same type as its parent.",
+        400,
+      );
+    }
+
+    currentId = parent.parent_category_id;
   }
 
-  // Validate the default account.
   if (defaultAccountId) {
-    const accountResult = await client.query(
-      `
-        SELECT account_id
-        FROM f_wallet.accounts
-        WHERE account_id = $1
-          AND user_id = $2
-          AND is_archived = FALSE
-      `,
-      [defaultAccountId, userId],
-    );
-
-    if (accountResult.rowCount === 0) {
-      throw createError("Default account not found or archived.", 404);
-    }
+    await assertAccountUsable(run, userId, defaultAccountId, "Default account");
   }
 };
 
 // GET /api/v1/categories
-export const getCategories = async (req, res, next) => {
-  try {
-    const result = await query(
-      `
-        SELECT ${categoryColumns}
-        FROM f_wallet.categories
-        WHERE user_id = $1
-          AND is_archived = FALSE
-        ORDER BY display_order ASC, category_name ASC
-      `,
-      [req.user.sub],
-    );
+export const getCategories = async (req, res) =>
+  ok(res, { categories: await fetchCategories(req.user.sub) });
 
-    res.status(200).json({
-      success: true,
-      data: {
-        categories: result.rows,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+// GET /api/v1/categories/archived
+export const getArchivedCategories = async (req, res) =>
+  ok(res, { categories: await fetchArchivedCategories(req.user.sub) });
 
 // GET /api/v1/categories/:categoryId
-export const getCategory = async (req, res, next) => {
-  try {
-    const { categoryId } = req.validated.params;
-
-    const result = await query(
-      `
-        SELECT ${categoryColumns}
-        FROM f_wallet.categories
-        WHERE category_id = $1
-          AND user_id = $2
-          AND is_archived = FALSE
-      `,
-      [categoryId, req.user.sub],
-    );
-
-    if (result.rowCount === 0) {
-      return next(createError("Category not found.", 404));
-    }
-
-    res.status(200).json({
-      success: true,
-      data: {
-        category: result.rows[0],
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+export const getCategory = async (req, res) =>
+  ok(res, {
+    category: await findActive(
+      query,
+      req.user.sub,
+      req.validated.params.categoryId,
+    ),
+  });
 
 // POST /api/v1/categories
-export const createCategory = async (req, res, next) => {
-  try {
+export const createCategory = conflictOnDuplicate(
+  CONFLICT,
+  async (req, res) => {
     const data = req.validated.body;
     const userId = req.user.sub;
 
     await upsertUser(req.user);
 
-    const categoryId = randomUUID();
-
-    const result = await transaction(async (client) => {
-      await validateCategoryReferences(client, {
-        userId,
-        categoryType: data.category_type,
-        parentCategoryId: data.parent_category_id ?? null,
-        defaultAccountId: data.default_account_id ?? null,
+    const { rows } = await transaction(async (run) => {
+      await assertReferencesUsable(run, userId, {
+        type: data.category_type,
+        parentId: data.parent_category_id,
+        defaultAccountId: data.default_account_id,
       });
 
-      const orderResult = await client.query(
-        `
-          SELECT COALESCE(MAX(display_order), -1) + 1 AS next_order
-          FROM f_wallet.categories
-          WHERE user_id = $1
-        `,
-        [userId],
-      );
-
-      const nextOrder = Number(orderResult.rows[0].next_order);
-
-      return client.query(
+      return run(
         `
           INSERT INTO f_wallet.categories (
             category_id,
@@ -213,162 +131,75 @@ export const createCategory = async (req, res, next) => {
           RETURNING ${categoryColumns}
         `,
         [
-          categoryId,
+          randomUUID(),
           userId,
           data.category_name,
           data.category_type,
           data.parent_category_id ?? null,
           data.default_account_id ?? null,
-          nextOrder,
+          await nextDisplayOrder(run, "categories", userId),
           data.notes ?? null,
         ],
       );
     });
 
-    res.status(201).json({
-      success: true,
-      data: {
-        category: result.rows[0],
-      },
-    });
-  } catch (error) {
-    handleControllerError(error, next);
-  }
-};
+    ok(res, { category: rows[0] }, 201);
+  },
+);
 
 // PATCH /api/v1/categories/order
-export const reorderCategories = async (req, res, next) => {
-  try {
-    const { category_ids: categoryIds } = req.validated.body;
-    const userId = req.user.sub;
+export const reorderCategories = async (req, res) => {
+  const userId = req.user.sub;
 
-    if (new Set(categoryIds).size !== categoryIds.length) {
-      return next(createError("Duplicate category IDs are not allowed.", 400));
-    }
+  await transaction((run) =>
+    saveDisplayOrder(
+      run,
+      { table: "categories", idColumn: "category_id", noun: "category" },
+      userId,
+      req.validated.body.category_ids,
+    ),
+  );
 
-    await transaction(async (client) => {
-      const existingResult = await client.query(
-        `
-          SELECT category_id
-          FROM f_wallet.categories
-          WHERE user_id = $1
-            AND is_archived = FALSE
-        `,
-        [userId],
-      );
-
-      const existingIds = existingResult.rows.map(
-        (category) => category.category_id,
-      );
-
-      if (
-        existingIds.length !== categoryIds.length ||
-        !categoryIds.every((id) => existingIds.includes(id))
-      ) {
-        throw createError(
-          "The submitted category list does not match your active categories.",
-          400,
-        );
-      }
-
-      for (let index = 0; index < categoryIds.length; index += 1) {
-        await client.query(
-          `
-            UPDATE f_wallet.categories
-            SET
-              display_order = $3,
-              updated_at = DEFAULT
-            WHERE category_id = $1
-              AND user_id = $2
-              AND is_archived = FALSE
-          `,
-          [categoryIds[index], userId, index],
-        );
-      }
-    });
-
-    const result = await query(
-      `
-        SELECT ${categoryColumns}
-        FROM f_wallet.categories
-        WHERE user_id = $1
-          AND is_archived = FALSE
-        ORDER BY display_order ASC, category_name ASC
-      `,
-      [userId],
-    );
-
-    res.status(200).json({
-      success: true,
-      data: {
-        categories: result.rows,
-      },
-    });
-  } catch (error) {
-    handleControllerError(error, next);
-  }
+  ok(res, { categories: await fetchCategories(userId) });
 };
 
 // PATCH /api/v1/categories/:categoryId
-export const updateCategory = async (req, res, next) => {
-  try {
+export const updateCategory = conflictOnDuplicate(
+  CONFLICT,
+  async (req, res) => {
     const { categoryId } = req.validated.params;
     const updates = req.validated.body;
     const userId = req.user.sub;
+    const pick = pickUpdate(updates);
 
-    const result = await transaction(async (client) => {
-      const existingResult = await client.query(
-        `
-          SELECT ${categoryColumns}
-          FROM f_wallet.categories
-          WHERE category_id = $1
-            AND user_id = $2
-            AND is_archived = FALSE
-        `,
-        [categoryId, userId],
-      );
+    const { rows } = await transaction(async (run) => {
+      const existing = await findActive(run, userId, categoryId);
+      const type = pick("category_type", existing.category_type);
 
-      if (existingResult.rowCount === 0) {
-        throw createError("Category not found.", 404);
-      }
-
-      const existingCategory = existingResult.rows[0];
-
-      const finalCategoryType =
-        updates.category_type ?? existingCategory.category_type;
-
-      const finalParentCategoryId =
-        updates.parent_category_id !== undefined
-          ? updates.parent_category_id
-          : existingCategory.parent_category_id;
-
-      const finalDefaultAccountId =
-        updates.default_account_id !== undefined
-          ? updates.default_account_id
-          : existingCategory.default_account_id;
-
-      await validateCategoryReferences(client, {
-        userId,
-        categoryType: finalCategoryType,
-        parentCategoryId: finalParentCategoryId,
-        defaultAccountId: finalDefaultAccountId,
-        currentCategoryId: categoryId,
+      await assertReferencesUsable(run, userId, {
+        categoryId,
+        type,
+        parentId: pick("parent_category_id", existing.parent_category_id),
+        defaultAccountId: pick(
+          "default_account_id",
+          existing.default_account_id,
+        ),
       });
 
       // A category's type cannot change if it would invalidate its children.
-      if (finalCategoryType !== existingCategory.category_type) {
-        const childrenResult = await client.query(
+      if (type !== existing.category_type) {
+        const children = await run(
           `
-            SELECT category_id
+            SELECT 1
             FROM f_wallet.categories
             WHERE user_id = $1
               AND parent_category_id = $2
               AND category_type <> $3
           `,
-          [userId, categoryId, finalCategoryType],
+          [userId, categoryId, type],
         );
 
-        if (childrenResult.rowCount > 0) {
+        if (children.rowCount > 0) {
           throw createError(
             "Cannot change category type while its children have a different type.",
             400,
@@ -376,152 +207,85 @@ export const updateCategory = async (req, res, next) => {
         }
       }
 
-      const fields = Object.keys(updates);
-      const values = [categoryId, userId];
-
-      const assignments = fields.map((field, index) => {
-        values.push(updates[field]);
-        return `${field} = $${index + 3}`;
-      });
-
-      assignments.push("updated_at = DEFAULT");
-
-      return client.query(
+      const { set, values } = setClause(updates, 3);
+      return run(
         `
           UPDATE f_wallet.categories
-          SET ${assignments.join(", ")}
-          WHERE category_id = $1
-            AND user_id = $2
-            AND is_archived = FALSE
+          SET ${set}
+          WHERE category_id = $1 AND user_id = $2
           RETURNING ${categoryColumns}
         `,
-        values,
+        [categoryId, userId, ...values],
       );
     });
 
-    res.status(200).json({
-      success: true,
-      data: {
-        category: result.rows[0],
-      },
-    });
-  } catch (error) {
-    handleControllerError(error, next);
-  }
-};
+    ok(res, { category: rows[0] });
+  },
+);
 
 // DELETE /api/v1/categories/:categoryId
-export const archiveCategory = async (req, res, next) => {
-  try {
-    const { categoryId } = req.validated.params;
-    const userId = req.user.sub;
+export const archiveCategory = async (req, res) => {
+  const { categoryId } = req.validated.params;
+  const userId = req.user.sub;
 
-    const result = await transaction(async (client) => {
-      const existingResult = await client.query(
-        `
-          SELECT category_id
-          FROM f_wallet.categories
-          WHERE category_id = $1
-            AND user_id = $2
-            AND is_archived = FALSE
-        `,
-        [categoryId, userId],
+  const { rows } = await transaction(async (run) => {
+    await findActive(run, userId, categoryId);
+
+    const children = await run(
+      `
+        SELECT 1
+        FROM f_wallet.categories
+        WHERE user_id = $1 AND parent_category_id = $2 AND is_archived = FALSE
+      `,
+      [userId, categoryId],
+    );
+
+    if (children.rowCount > 0) {
+      throw createError(
+        "Archive or reassign active subcategories before archiving this category.",
+        409,
       );
-
-      if (existingResult.rowCount === 0) {
-        return null;
-      }
-
-      const childrenResult = await client.query(
-        `
-          SELECT category_id
-          FROM f_wallet.categories
-          WHERE user_id = $1
-            AND parent_category_id = $2
-            AND is_archived = FALSE
-        `,
-        [userId, categoryId],
-      );
-
-      if (childrenResult.rowCount > 0) {
-        throw createError(
-          "Archive or reassign active subcategories before archiving this category.",
-          409,
-        );
-      }
-
-      return client.query(
-        `
-          UPDATE f_wallet.categories
-          SET
-            is_archived = TRUE,
-            archived_at = NOW(),
-            updated_at = DEFAULT
-          WHERE category_id = $1
-            AND user_id = $2
-            AND is_archived = FALSE
-          RETURNING ${categoryColumns}
-        `,
-        [categoryId, userId],
-      );
-    });
-
-    if (!result) {
-      return next(createError("Category not found.", 404));
     }
 
-    res.status(200).json({
-      success: true,
-      data: {
-        category: result.rows[0],
-      },
-    });
-  } catch (error) {
-    handleControllerError(error, next);
-  }
+    return run(
+      `
+        UPDATE f_wallet.categories
+        SET is_archived = TRUE, archived_at = NOW(), updated_at = DEFAULT
+        WHERE category_id = $1 AND user_id = $2
+        RETURNING ${categoryColumns}
+      `,
+      [categoryId, userId],
+    );
+  });
+
+  ok(res, { category: rows[0] });
 };
 
-// PATCH /api/v1/categories/:categoryId/restore
-export const restoreCategory = async (req, res, next) => {
-  try {
+// POST /api/v1/categories/:categoryId/restore
+export const restoreCategory = conflictOnDuplicate(
+  CONFLICT,
+  async (req, res) => {
     const { categoryId } = req.validated.params;
     const userId = req.user.sub;
 
-    const result = await transaction(async (client) => {
-      const existingResult = await client.query(
-        `
-          SELECT
-            category_id,
-            parent_category_id,
-            category_type
-          FROM f_wallet.categories
-          WHERE category_id = $1
-            AND user_id = $2
-            AND is_archived = TRUE
-        `,
-        [categoryId, userId],
-      );
-
-      if (existingResult.rowCount === 0) {
-        return null;
+    const { rows } = await transaction(async (run) => {
+      const category = await findCategory(run, userId, categoryId);
+      if (!category?.is_archived) {
+        throw createError("Archived category not found.", 404);
       }
 
-      const category = existingResult.rows[0];
-
       if (category.parent_category_id) {
-        const parentResult = await client.query(
-          `
-            SELECT category_id
-            FROM f_wallet.categories
-            WHERE category_id = $1
-              AND user_id = $2
-              AND category_type = $3
-              AND is_archived = FALSE
-          `,
-          [category.parent_category_id, userId, category.category_type],
+        const parent = await findCategory(
+          run,
+          userId,
+          category.parent_category_id,
         );
 
-        if (parentResult.rowCount === 0) {
+        if (
+          !parent ||
+          parent.is_archived ||
+          parent.category_type !== category.category_type
+        ) {
           throw createError(
             "Restore the parent category before restoring this subcategory.",
             409,
@@ -529,36 +293,20 @@ export const restoreCategory = async (req, res, next) => {
         }
       }
 
-      return client.query(
+      return run(
         `
           UPDATE f_wallet.categories
-          SET
-            is_archived = FALSE,
-            archived_at = NULL,
-            updated_at = DEFAULT
-          WHERE category_id = $1
-            AND user_id = $2
-            AND is_archived = TRUE
+          SET is_archived = FALSE, archived_at = NULL, updated_at = DEFAULT
+          WHERE category_id = $1 AND user_id = $2
           RETURNING ${categoryColumns}
         `,
         [categoryId, userId],
       );
     });
 
-    if (!result) {
-      return next(createError("Archived category not found.", 404));
-    }
-
-    res.status(200).json({
-      success: true,
-      data: {
-        category: result.rows[0],
-      },
-    });
-  } catch (error) {
-    handleControllerError(error, next);
-  }
-};
+    ok(res, { category: rows[0] });
+  },
+);
 
 // DELETE /api/v1/categories/:categoryId/permanent
 // Only an archived category. Its transactions stay, without a category.
@@ -566,24 +314,16 @@ export const deleteCategoryForever = async (req, res) => {
   const { categoryId } = req.validated.params;
   const userId = req.user.sub;
 
-  await transaction(async (client) => {
+  await transaction(async (run) => {
     const ids = [userId, categoryId];
 
-    const category = await client.query(
-      `
-        SELECT category_id
-        FROM f_wallet.categories
-        WHERE user_id = $1 AND category_id = $2 AND is_archived = TRUE
-      `,
-      ids,
-    );
-
-    if (category.rowCount === 0) {
+    const category = await findCategory(run, userId, categoryId);
+    if (!category?.is_archived) {
       throw createError("Archived category not found.", 404);
     }
 
     // A recurring transaction can't exist without a category.
-    const rules = await client.query(
+    const rules = await run(
       `
         SELECT 1
         FROM f_wallet.recurring_rules
@@ -600,7 +340,7 @@ export const deleteCategoryForever = async (req, res) => {
       );
     }
 
-    await client.query(
+    await run(
       `
         UPDATE f_wallet.transactions
         SET category_id = NULL, updated_at = DEFAULT
@@ -608,14 +348,14 @@ export const deleteCategoryForever = async (req, res) => {
       `,
       ids,
     );
-    await client.query(
+    await run(
       `
         DELETE FROM f_wallet.budget_categories
         WHERE user_id = $1 AND category_id = $2
       `,
       ids,
     );
-    await client.query(
+    await run(
       `
         UPDATE f_wallet.categories
         SET parent_category_id = NULL, updated_at = DEFAULT
@@ -623,36 +363,11 @@ export const deleteCategoryForever = async (req, res) => {
       `,
       ids,
     );
-    await client.query(
+    await run(
       `DELETE FROM f_wallet.categories WHERE user_id = $1 AND category_id = $2`,
       ids,
     );
   });
 
-  res.json({ success: true, data: {} });
-};
-
-// GET /api/v1/categories/archived
-export const getArchivedCategories = async (req, res, next) => {
-  try {
-    const result = await query(
-      `
-        SELECT ${categoryColumns}
-        FROM f_wallet.categories
-        WHERE user_id = $1
-          AND is_archived = TRUE
-        ORDER BY archived_at DESC, category_name ASC
-      `,
-      [req.user.sub],
-    );
-
-    res.status(200).json({
-      success: true,
-      data: {
-        categories: result.rows,
-      },
-    });
-  } catch (error) {
-    next(error);
-  }
+  ok(res);
 };

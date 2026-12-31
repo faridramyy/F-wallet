@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { recurringBody } from "../../../../shared/validation.js";
+import { idParam } from "../../utils/schema.js";
 
-const params = z.object({ ruleId: z.string().uuid() });
+const params = idParam("ruleId");
 
 export const createRuleSchema = z.object({ body: recurringBody });
 export const updateRuleSchema = z.object({ body: recurringBody, params });
@@ -12,5 +13,5 @@ export const ruleStatusSchema = z.object({
 });
 export const ruleIdSchema = z.object({ params });
 export const occurrenceIdSchema = z.object({
-  params: z.object({ transactionId: z.string().uuid() }),
+  params: idParam("transactionId"),
 });

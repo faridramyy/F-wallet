@@ -11,9 +11,9 @@ import {
 } from "../components/settings/SettingsGroup";
 import { ThemePicker } from "../components/settings/ThemePicker";
 import { ActivityLog } from "../components/settings/ActivityLog";
-import { ApiTokensSection } from "../components/settings/ApiTokens";
+import { ApiTokensSection } from "../components/settings/ApiTokensSection";
 import { useNotifications } from "../components/providers/useNotifications";
-import { createApi } from "../lib/api";
+import { api } from "../lib/api";
 import { hasChanges } from "../lib/dialogs";
 import { CURRENCY_OPTIONS } from "../lib/options";
 import {
@@ -122,7 +122,7 @@ export function SettingsPage({
     setSaving(true);
 
     try {
-      const { data } = await createApi().patch("/settings", updates);
+      const { data } = await api.patch("/settings", updates);
 
       setSettings(data.settings);
       onSaved(data.settings);

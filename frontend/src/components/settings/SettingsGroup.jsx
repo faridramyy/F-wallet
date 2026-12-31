@@ -1,14 +1,20 @@
 import { cn } from "cn";
 
 // A titled group of settings: a heading above one card of rows.
-export function SettingsGroup({ title, description, children }) {
+//   action: an optional button next to the heading
+export function SettingsGroup({ title, description, action, children }) {
   return (
     <section className="space-y-3">
-      <div className="px-1">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-        )}
+      <div className="flex items-end justify-between gap-3 px-1">
+        <div>
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {description && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {description}
+            </p>
+          )}
+        </div>
+        {action}
       </div>
 
       <div className="divide-y divide-border rounded-xl border border-border bg-card text-card-foreground">
@@ -57,5 +63,14 @@ export function SettingRow({
 
       <div className="shrink-0">{children}</div>
     </div>
+  );
+}
+
+// A line of text in place of rows, e.g. "Loading…".
+export function SettingsNote({ children }) {
+  return (
+    <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">
+      {children}
+    </p>
   );
 }

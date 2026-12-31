@@ -1,45 +1,27 @@
-import { useState } from "react";
-
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
-import { useNotifications } from "../providers/useNotifications";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
-import { LIMITS, firstError, storeBody } from "../../lib/validation";
+import { useFormDialog } from "../../hooks/useFormDialog";
+import { LIMITS, storeBody } from "../../lib/validation";
 
-function StoreDialogContent({ store, onClose, onSave }) {
-  const { toast, confirm } = useNotifications();
-
-  const [initialForm] = useState(() => ({
-    store_name: store?.store_name ?? "",
-    location: store?.location ?? "",
-    notes: store?.notes ?? "",
-  }));
-  const [form, setForm] = useState(initialForm);
-  const [saving, setSaving] = useState(false);
+// Render it only while it should be open.
+//   store: the one to edit; omit to create one
+export function StoreDialog({ store, onClose, onSave }) {
+  const { form, bind, save, dialogProps } = useFormDialog({
+    initial: {
+      store_name: store?.store_name ?? "",
+      location: store?.location ?? "",
+      notes: store?.notes ?? "",
+    },
+    noun: "store",
+    idPrefix: "store_",
+    onClose,
+  });
 
   const isEditing = Boolean(store);
 
-  const bind = (name) => ({
-    id: `store_${name}`,
-    value: form[name],
-    onChange: (event) =>
-      setForm((current) => ({ ...current, [name]: event.target.value })),
-  });
-
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose,
-      noun: "store",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const body = {
@@ -48,31 +30,23 @@ function StoreDialogContent({ store, onClose, onSave }) {
       notes: form.notes.trim() || null,
     };
 
-    const problem = firstError(storeBody.create, body);
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-
-      toast.success(isEditing ? "Store updated." : "Store added.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save store.");
-      setSaving(false);
-    }
+    save({
+      schema: storeBody.create,
+      body,
+      send: onSave,
+      success: isEditing ? "Store updated." : "Store added.",
+      failure: "Unable to save store.",
+    });
   }
 
   return (
     <FormDialog
       title={isEditing ? "Edit store" : "New store"}
       description="A place where you buy groceries."
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Add store"}
       submitDisabled={!form.store_name.trim()}
-      saving={saving}
     >
       <Field label="Store name" htmlFor="store_store_name">
         <Input
@@ -101,11 +75,4 @@ function StoreDialogContent({ store, onClose, onSave }) {
       </Field>
     </FormDialog>
   );
-}
-
-// Mounted only while open, so every opening starts from a fresh form.
-export function StoreDialog(props) {
-  if (!props.open) return null;
-
-  return <StoreDialogContent key={props.store?.store_id} {...props} />;
 }

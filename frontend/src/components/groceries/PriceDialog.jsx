@@ -1,13 +1,12 @@
-import { useState } from "react";
-
+import { todayKey } from "../../lib/date-keys";
+import { CheckboxField } from "../common/CheckboxField";
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
-import { todayKey } from "../../lib/date-ranges";
+import { useFormDialog } from "../../hooks/useFormDialog";
 import { centsToInput, dollarsToCents } from "../../lib/formatters";
 import {
   defaultUnitForKind,
@@ -16,7 +15,7 @@ import {
   unitPriceCents,
   unitsForKind,
 } from "../../lib/groceries";
-import { LIMITS, firstError, priceBody } from "../../lib/validation";
+import { LIMITS, priceBody } from "../../lib/validation";
 
 // Active items, plus the one already chosen if it has since been archived,
 // so an old price can still be edited.
@@ -41,7 +40,10 @@ function getInitialForm(price, defaults, products) {
   };
 }
 
-function PriceDialogContent({
+// Render it only while it should be open.
+//   price: the one to edit; omit to log one
+//   defaults: { product_id?, store_id? } to pre-fill a new price
+export function PriceDialog({
   price,
   defaults = {},
   products,
@@ -50,13 +52,13 @@ function PriceDialogContent({
   onClose,
   onSave,
 }) {
-  const { toast, confirm } = useNotifications();
-
-  const [initialForm] = useState(() =>
-    getInitialForm(price, defaults, products),
-  );
-  const [form, setForm] = useState(initialForm);
-  const [saving, setSaving] = useState(false);
+  const { toast } = useNotifications();
+  const { form, update, bind, bindSelect, save, dialogProps } = useFormDialog({
+    initial: () => getInitialForm(price, defaults, products),
+    noun: "price",
+    idPrefix: "price_",
+    onClose,
+  });
 
   const isEditing = Boolean(price);
 
@@ -78,29 +80,19 @@ function PriceDialogContent({
     (unit) => ({ value: unit.value, label: unit.label }),
   );
 
-  const updateField = (name, value) =>
-    setForm((current) => ({ ...current, [name]: value }));
-
   // A new product may be measured differently: keep the unit only if it
   // still fits.
   function handleProductChange(productId) {
     const kind = products.find((p) => p.product_id === productId)?.unit_kind;
 
-    setForm((current) => ({
-      ...current,
+    update({
       product_id: productId,
       package_unit:
-        getPackageUnit(current.package_unit).kind === kind
-          ? current.package_unit
+        getPackageUnit(form.package_unit).kind === kind
+          ? form.package_unit
           : defaultUnitForKind(kind),
-    }));
+    });
   }
-
-  const bind = (name) => ({
-    id: `price_${name}`,
-    value: form[name],
-    onChange: (event) => updateField(name, event.target.value),
-  });
 
   const priceCents = dollarsToCents(form.price);
   const quantity = Number(form.package_quantity);
@@ -117,18 +109,7 @@ function PriceDialogContent({
         )
       : null;
 
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose,
-      noun: "price",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     if (priceCents === null) return toast.error("Enter a valid price.");
@@ -144,36 +125,27 @@ function PriceDialogContent({
       notes: form.notes.trim() || null,
     };
 
-    const problem = firstError(priceBody.create, body);
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-
-      toast.success(isEditing ? "Price updated." : "Price logged.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save price.");
-      setSaving(false);
-    }
+    return save({
+      schema: priceBody.create,
+      body,
+      send: onSave,
+      success: isEditing ? "Price updated." : "Price logged.",
+      failure: "Unable to save price.",
+    });
   }
 
   return (
     <FormDialog
       title={isEditing ? "Edit price" : "Log a price"}
       description="What a product cost at a store."
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Log price"}
       submitDisabled={!form.product_id || !form.store_id || !form.price}
-      saving={saving}
     >
       <Field label="Product" htmlFor="price_product_id">
         <Select
-          id="price_product_id"
-          value={form.product_id}
+          {...bindSelect("product_id")}
           onValueChange={handleProductChange}
           placeholder="Choose a product"
           options={productList.map((p) => ({
@@ -186,9 +158,7 @@ function PriceDialogContent({
 
       <Field label="Store" htmlFor="price_store_id">
         <Select
-          id="price_store_id"
-          value={form.store_id}
-          onValueChange={(value) => updateField("store_id", value)}
+          {...bindSelect("store_id")}
           placeholder="Choose a store"
           options={storeList.map((s) => ({
             value: s.store_id,
@@ -223,9 +193,7 @@ function PriceDialogContent({
 
         <Field label="Unit" htmlFor="price_package_unit">
           <Select
-            id="price_package_unit"
-            value={form.package_unit}
-            onValueChange={(value) => updateField("package_unit", value)}
+            {...bindSelect("package_unit")}
             options={unitOptions}
             disabled={!product}
           />
@@ -242,20 +210,12 @@ function PriceDialogContent({
         <Input {...bind("observed_on")} type="date" max={todayKey()} />
       </Field>
 
-      <label className="flex cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
-          checked={form.is_sale}
-          onChange={(event) => updateField("is_sale", event.target.checked)}
-          className="mt-0.5 size-4 accent-primary"
-        />
-        <span>
-          <span className="block text-sm font-medium">On sale</span>
-          <span className="mt-1 block text-xs text-muted-foreground">
-            Sale prices are compared separately from regular prices.
-          </span>
-        </span>
-      </label>
+      <CheckboxField
+        label="On sale"
+        hint="Sale prices are compared separately from regular prices."
+        checked={form.is_sale}
+        onCheckedChange={(checked) => update({ is_sale: checked })}
+      />
 
       <Field label="Notes" htmlFor="price_notes">
         <Textarea
@@ -267,12 +227,4 @@ function PriceDialogContent({
       </Field>
     </FormDialog>
   );
-}
-
-// Mounted only while open, so every opening starts from a fresh form.
-//   defaults: { product_id?, store_id? } to pre-fill a new price
-export function PriceDialog(props) {
-  if (!props.open) return null;
-
-  return <PriceDialogContent key={props.price?.price_id} {...props} />;
 }

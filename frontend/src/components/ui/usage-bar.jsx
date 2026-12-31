@@ -12,15 +12,7 @@ function usageTone(percent) {
 // How much of a limit is used: "42% used · $580.00 available" over a thin
 // bar that turns amber past 70% and red past 90%. Used for credit-card
 // limits and category budgets. Amounts are in dollars.
-//   remainingLabel: word after the amount left ("available", "left")
-function UsageBar({
-  used,
-  limit,
-  currency,
-  label,
-  remainingLabel = "available",
-  className,
-}) {
+function UsageBar({ used, limit, currency, label, className }) {
   const percent = limit > 0 ? (used / limit) * 100 : 0;
   const over = used - limit;
 
@@ -33,7 +25,7 @@ function UsageBar({
         >
           {over > 0
             ? `${formatCurrency(over, currency)} over`
-            : `${formatCurrency(limit - used, currency)} ${remainingLabel}`}
+            : `${formatCurrency(limit - used, currency)} available`}
         </span>
       </div>
 

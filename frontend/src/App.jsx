@@ -1,5 +1,11 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import {
+  Navigate,
+  Route,
+  Routes,
+  matchPath,
+  useLocation,
+} from "react-router-dom";
 import { Menu } from "lucide-react";
 import { cn } from "cn";
 
@@ -13,8 +19,10 @@ import { useNotifications } from "./components/providers/useNotifications";
 import { AddTransactionDialog } from "./components/transactions/AddTransactionDialog";
 import { Button } from "./components/ui/button";
 import { FullScreenMessage, Spinner } from "./components/ui/spinner";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { getStoredTheme, useTheme } from "./hooks/useTheme";
 import { navigation } from "./lib/navigation";
+import { amountsHidden, setAmountsHidden } from "./lib/privacy";
 
 // Each page is its own chunk, downloaded the first time it is opened. The
 // drag-and-drop library, for example, is only loaded by Accounts/Categories.
@@ -68,6 +76,8 @@ function AppShell() {
   const [transactionDialog, setTransactionDialog] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [themePreview, setThemePreview] = useState(null);
+  // Kept in lib/privacy.js for the formatters; the state redraws the app.
+  const [hideAmounts, setHideAmounts] = useState(amountsHidden);
   const { toast } = useNotifications();
 
   // The theme comes from the database. An unsaved preview from the settings
@@ -82,9 +92,9 @@ function AppShell() {
     if (error) toast.error(error);
   }, [error, toast]);
 
-  const title =
-    navigation.find((item) => item.path === location.pathname)?.label ??
-    "Dashboard";
+  // "/" is on its way to the dashboard.
+  const path = location.pathname === "/" ? "/dashboard" : location.pathname;
+  const page = navigation.find((item) => matchPath(item.path, path));
 
   const editingTransaction = transactionDialog?.transaction ?? null;
 
@@ -97,6 +107,13 @@ function AppShell() {
     }
     return id ? updateTransaction(id, body) : createTransaction(body);
   };
+
+  function toggleAmounts() {
+    setAmountsHidden(!hideAmounts);
+    setHideAmounts(!hideAmounts);
+  }
+
+  if (!page) return <NotFoundPage />;
 
   // Nothing renders until all of the user's data has arrived, so pages never
   // have to show their own loading states.
@@ -143,7 +160,9 @@ function AppShell() {
           )}
         >
           <AppHeader
-            title={title}
+            title={page.label}
+            hideAmounts={hideAmounts}
+            onToggleAmounts={toggleAmounts}
             onAddTransaction={() => setTransactionDialog({})}
           />
 
@@ -182,7 +201,7 @@ function AppShell() {
                   }
                 />
                 <Route
-                  path="*"
+                  path="/"
                   element={<Navigate to="/dashboard" replace />}
                 />
               </Routes>
@@ -190,14 +209,15 @@ function AppShell() {
           </div>
         </main>
 
-        <AddTransactionDialog
-          open={transactionDialog !== null}
-          onOpenChange={(open) => !open && setTransactionDialog(null)}
-          onSave={handleSaveTransaction}
-          transaction={editingTransaction}
-          accounts={accounts}
-          categories={categories}
-        />
+        {transactionDialog && (
+          <AddTransactionDialog
+            transaction={editingTransaction}
+            accounts={accounts}
+            categories={categories}
+            onClose={() => setTransactionDialog(null)}
+            onSave={handleSaveTransaction}
+          />
+        )}
       </div>
     </>
   );

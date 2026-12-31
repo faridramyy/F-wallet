@@ -13,7 +13,6 @@ import {
 } from "./budgets.controller.js";
 
 import {
-  listBudgetsSchema,
   createBudgetSchema,
   updateBudgetSchema,
   budgetIdSchema,
@@ -24,7 +23,7 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.get("/", validate(listBudgetsSchema), getBudgets);
+router.get("/", getBudgets);
 
 router.post("/", validate(createBudgetSchema), createBudget);
 

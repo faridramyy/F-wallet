@@ -38,10 +38,10 @@ export function inUserTimezone(date) {
 
 export const userNow = () => inUserTimezone(new Date());
 
+export const pad = (value) => String(value).padStart(2, "0");
+
 // A Date written in the user's format, from its local fields.
 export function writeDate(date) {
-  const pad = (value) => String(value).padStart(2, "0");
-
   return dateFormat
     .replace("YYYY", date.getFullYear())
     .replace("MM", pad(date.getMonth() + 1))

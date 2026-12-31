@@ -15,9 +15,9 @@ import { Button } from "../ui/button";
 import { EmptyState } from "../ui/empty-state";
 import { IconButton } from "../ui/icon-button";
 import { useAppData } from "../providers/useAppData";
-import { useNotifications } from "../providers/useNotifications";
+import { useAction } from "../../hooks/useAction";
 import { RecurringDialog } from "./RecurringDialog";
-import { confirmDeleteForever } from "../../lib/dialogs";
+import { askDeleteForever } from "../../lib/dialogs";
 import {
   formatCents,
   formatDateKey,
@@ -61,7 +61,7 @@ const LIST =
 export function RecurringTab() {
   const { recurring, saveRecurring, accounts, categories, settings, currency } =
     useAppData();
-  const { toast, confirm } = useNotifications();
+  const run = useAction();
   // null = closed, {} = creating, { rule } = editing
   const [dialog, setDialog] = useState(null);
   const { rules, upcoming } = recurring;
@@ -69,25 +69,22 @@ export function RecurringTab() {
   const currencyOf = (accountId) =>
     accounts.find((a) => a.account_id === accountId)?.currency ?? currency;
 
-  async function change(success, ...request) {
-    try {
-      await saveRecurring(...request);
-      toast.success(success);
-    } catch (err) {
-      toast.error(err.message || "Unable to save.");
-    }
-  }
-
-  async function handleDelete(rule) {
-    const confirmed = await confirmDeleteForever(confirm, {
-      name: getTransactionTitle(rule),
-      consequence:
-        "Upcoming transactions are removed. The ones already added stay.",
+  const change = (success, ...request) =>
+    run(() => saveRecurring(...request), {
+      success,
+      failure: "Unable to save.",
     });
-    if (confirmed) {
-      change("Deleted.", "delete", `/${rule.recurring_rule_id}`);
-    }
-  }
+
+  const handleDelete = (rule) =>
+    run(() => saveRecurring("delete", `/${rule.recurring_rule_id}`), {
+      ask: askDeleteForever({
+        name: getTransactionTitle(rule),
+        consequence:
+          "Upcoming transactions are removed. The ones already added stay.",
+      }),
+      success: "Deleted.",
+      failure: "Unable to save.",
+    });
 
   const days = settings.recurring_generation_window_days;
 

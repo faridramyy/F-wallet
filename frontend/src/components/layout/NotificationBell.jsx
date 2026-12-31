@@ -12,6 +12,7 @@ import {
   formatDateKey,
   formatPercent,
 } from "../../lib/formatters";
+import { hideAmountsIn } from "../../lib/privacy";
 
 // Reminders saved by the server, plus budget alerts, which are worked out
 // here and stay until spending is back under the limit.
@@ -106,7 +107,7 @@ export function NotificationBell() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{reminder.title}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        {reminder.description}
+                        {hideAmountsIn(reminder.description)}
                       </p>
                       <p className="mt-1 text-2xs text-muted-foreground">
                         {formatDateKey(reminder.due_date)}

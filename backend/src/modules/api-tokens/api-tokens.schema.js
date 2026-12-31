@@ -1,17 +1,7 @@
 import { z } from "zod";
 
 import { apiTokenBody } from "../../../../shared/validation.js";
+import { idParam } from "../../utils/schema.js";
 
-export const createApiTokenSchema = z.object({
-  body: apiTokenBody,
-  query: z.object({}),
-  params: z.object({}),
-});
-
-export const apiTokenIdSchema = z.object({
-  body: z.object({}),
-  query: z.object({}),
-  params: z.object({
-    apiTokenId: z.string().uuid(),
-  }),
-});
+export const createApiTokenSchema = z.object({ body: apiTokenBody });
+export const apiTokenIdSchema = z.object({ params: idParam("apiTokenId") });

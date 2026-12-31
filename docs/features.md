@@ -66,6 +66,12 @@ days ahead recurring transactions are created, API tokens and the activity log.
 The activity log says what was changed and when. It never holds amounts or
 notes, and can be cleared.
 
+## Hiding amounts
+
+The eye button at the top hides every amount as `$••••`, for when someone can
+see your screen. This browser remembers it. Percentages, bars and charts stay,
+and so do the amounts inside a form you open to edit.
+
 ## Notifications
 
 The bell shows recurring payments coming up, categories at 80% of their budget

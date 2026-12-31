@@ -6,11 +6,7 @@ import { SectionCard } from "../common/SectionCard";
 import { useAppData } from "../providers/useAppData";
 import { describeRange } from "../../lib/date-ranges";
 import { formatCents } from "../../lib/formatters";
-import {
-  expenseCentsByCategory,
-  getMonthBudget,
-  inDateRange,
-} from "../../lib/analytics";
+import { getMonthBudgetUse } from "../../lib/analytics";
 
 // Spending against the budget of the given month.
 export function BudgetOverview({ year, month }) {
@@ -21,12 +17,11 @@ export function BudgetOverview({ year, month }) {
     allocations,
     from,
     to,
-  } = getMonthBudget(budgets, year, month);
-
-  const spending = expenseCentsByCategory(inDateRange(transactions, from, to));
+    spent,
+  } = getMonthBudgetUse(budgets, transactions, year, month);
 
   const items = allocations.map((a) => {
-    const spentCents = spending[a.category_id] ?? 0;
+    const spentCents = spent[a.category_id] ?? 0;
     const limitCents = Number(a.allocated_cents ?? 0);
 
     return {

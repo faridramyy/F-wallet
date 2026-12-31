@@ -21,12 +21,19 @@ export async function closeWithConfirm({ isDirty, confirm, onClose, noun }) {
 export const hasChanges = (current, initial) =>
   JSON.stringify(current) !== JSON.stringify(initial);
 
-// Asks before something is deleted for good. `consequence` says what goes
-// with it.
-export const confirmDeleteForever = (confirm, { name, consequence }) =>
-  confirm({
-    title: "Delete permanently?",
-    description: `"${name}" will be deleted for good. ${consequence} This can't be undone.`,
-    confirmText: "Delete permanently",
-    variant: "destructive",
-  });
+// The fields of `body` that differ from `original`, for a PATCH.
+export const changedFields = (body, original) =>
+  Object.fromEntries(
+    Object.entries(body).filter(([key, value]) => value !== original[key]),
+  );
+
+export const INVALID_AMOUNT = "Enter a valid amount, for example 12.50.";
+
+// confirm() options for deleting something for good. `consequence` says what
+// goes with it.
+export const askDeleteForever = ({ name, consequence }) => ({
+  title: "Delete permanently?",
+  description: `"${name}" will be deleted for good. ${consequence} This can't be undone.`,
+  confirmText: "Delete permanently",
+  variant: "destructive",
+});

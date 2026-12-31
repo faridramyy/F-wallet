@@ -1,14 +1,11 @@
-import { useState } from "react";
-
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
-import { useNotifications } from "../providers/useNotifications";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
+import { useFormDialog } from "../../hooks/useFormDialog";
 import { endOfMonths } from "../../lib/budget-period";
 import { DATE_PRESETS } from "../../lib/date-ranges";
-import { LIMITS, budgetBody, firstError } from "../../lib/validation";
+import { LIMITS, budgetBody } from "../../lib/validation";
 
 function getInitialForm(budget) {
   const { from, to } = DATE_PRESETS.find((p) => p.id === "this-month").keys();
@@ -21,48 +18,30 @@ function getInitialForm(budget) {
   };
 }
 
-function BudgetDialogContent({ budget, onClose, onSave }) {
-  const { toast, confirm } = useNotifications();
-
-  const [initialForm] = useState(() => getInitialForm(budget));
-  const [form, setForm] = useState(initialForm);
-  const [saving, setSaving] = useState(false);
+// Render it only while it should be open.
+//   budget: the one to edit; omit to create one
+export function BudgetDialog({ budget, onClose, onSave }) {
+  const { form, update, bind, save, dialogProps } = useFormDialog({
+    initial: () => getInitialForm(budget),
+    noun: "budget",
+    idPrefix: "budget_",
+    onClose,
+  });
 
   const isEditing = Boolean(budget);
 
-  const bind = (name) => ({
-    id: `budget_${name}`,
-    value: form[name],
-    onChange: (event) => {
-      setForm((current) => ({ ...current, [name]: event.target.value }));
-    },
-  });
-
   // One month has nothing to reset, so turning it on then makes it a year.
   function changeReset(resets) {
-    setForm((current) => ({
-      ...current,
+    const { start_date: start, end_date: end } = form;
+    const isShort = start && end <= endOfMonths(start, 1);
+
+    update({
       resets_monthly: resets,
-      ...(resets &&
-        current.start_date &&
-        current.end_date <= endOfMonths(current.start_date, 1) && {
-          end_date: endOfMonths(current.start_date, 12),
-        }),
-    }));
-  }
-
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose,
-      noun: "budget",
+      ...(resets && isShort && { end_date: endOfMonths(start, 12) }),
     });
   }
 
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const body = {
@@ -72,30 +51,22 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
       resets_monthly: form.resets_monthly,
     };
 
-    const problem = firstError(budgetBody.create, body);
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-
-      toast.success(isEditing ? "Budget updated." : "Budget created.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save budget.");
-      setSaving(false);
-    }
+    save({
+      schema: budgetBody.create,
+      body,
+      send: onSave,
+      success: isEditing ? "Budget updated." : "Budget created.",
+      failure: "Unable to save budget.",
+    });
   }
 
   return (
     <FormDialog
       title={isEditing ? "Edit budget" : "Create budget"}
       description="Choose the dates this budget covers."
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Create budget"}
-      saving={saving}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Start date" htmlFor="budget_start_date">
@@ -138,12 +109,4 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
       </Field>
     </FormDialog>
   );
-}
-
-// Mounted only while open, so every opening starts from a fresh form built
-// from the props.
-export function BudgetDialog(props) {
-  if (!props.open) return null;
-
-  return <BudgetDialogContent key={props.budget?.budget_id} {...props} />;
 }

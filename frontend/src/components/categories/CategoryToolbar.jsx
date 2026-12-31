@@ -19,7 +19,6 @@ export function CategoryToolbar({
   return (
     <PageToolbar actions={actions}>
       <TabBar
-        variant="segmented"
         aria-label="Section"
         value={section}
         onValueChange={onSectionChange}

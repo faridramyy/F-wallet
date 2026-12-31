@@ -118,12 +118,11 @@ test("limits are for active expense categories; a refusal changes nothing", asyn
   assert.equal(saved.allocations[0].category_id, food.category_id);
 });
 
-test("lists by year and deletes", async () => {
+test("lists and deletes", async () => {
   const budget = await newBudget();
   await newBudget({ start_date: "2025-12-01", end_date: "2025-12-31" });
 
   assert.equal((await ok("GET", "/budgets")).budgets.length, 2);
-  assert.equal((await ok("GET", "/budgets?year=2026")).budgets.length, 1);
 
   await ok("DELETE", pathOf(budget));
   await refused(404, /not found/, "GET", pathOf(budget));

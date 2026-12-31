@@ -1,54 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
 import { AppDataContext } from "./contexts";
-import { createApi } from "../../lib/api";
+import { api } from "../../lib/api";
 import { configureDates } from "../../lib/date-settings";
 import { removeById, replaceById } from "../../lib/collections";
 import {
-  HISTORY_MONTHS,
-  getMonthContext,
-  shiftMonth,
-} from "../../lib/analytics";
+  loadTransactionWindow,
+  sortTransactions,
+} from "../../lib/transactions";
 
 const TRANSACTIONS_PAGE_SIZE = 50;
-
-// The dashboard can analyse any of the last SELECTABLE_MONTHS months, each
-// with a CASH_FLOW_MONTHS cash-flow chart, so the first load fetches
-// HISTORY_MONTHS of history (in pages of 200, the API maximum). Older history
-// is paged in with "Load more".
-const WINDOW_PAGE_SIZE = 200;
-const MAX_WINDOW_PAGES = 25;
-
-async function loadTransactionWindow(api) {
-  const { current } = getMonthContext();
-  const since = `${shiftMonth(current.year, current.month, 1 - HISTORY_MONTHS).key}-01`;
-
-  let transactions = [];
-  let hasMore = true;
-
-  for (let page = 0; page < MAX_WINDOW_PAGES && hasMore; page += 1) {
-    const { data } = await api.get(
-      `/transactions?limit=${WINDOW_PAGE_SIZE}&offset=${transactions.length}`,
-    );
-
-    transactions = transactions.concat(data.transactions);
-    hasMore = Boolean(data.pagination?.has_more);
-
-    // Newest first, so once a page reaches past the window we have it all.
-    if (transactions.at(-1)?.transaction_date < since) break;
-  }
-
-  return { transactions, hasMore };
-}
-
-// Newest first. The API already sorts this way, but after a local add or edit
-// the order has to be restored.
-const sortTransactions = (list) =>
-  [...list].sort(
-    (a, b) =>
-      b.transaction_date.localeCompare(a.transaction_date) ||
-      b.created_at.localeCompare(a.created_at),
-  );
 
 // Loads everything the signed-in user owns (GET /bootstrap plus at least the
 // last HISTORY_MONTHS of transactions, in parallel) and keeps it in state for the
@@ -58,8 +19,6 @@ const sortTransactions = (list) =>
 // After a create/update/delete, a page calls the matching setter so the
 // shared copy stays correct without another request.
 export function AppDataProvider({ children }) {
-  const api = createApi();
-
   const [settings, setSettingsState] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [archivedAccounts, setArchivedAccounts] = useState([]);
@@ -100,10 +59,7 @@ export function AppDataProvider({ children }) {
     if (inFlight.current?.key !== reloadKey) {
       inFlight.current = {
         key: reloadKey,
-        request: Promise.all([
-          api.get("/bootstrap"),
-          loadTransactionWindow(api),
-        ]),
+        request: Promise.all([api.get("/bootstrap"), loadTransactionWindow()]),
       };
     }
     const { request } = inFlight.current;
@@ -115,7 +71,7 @@ export function AppDataProvider({ children }) {
         // Opening the app just posted recurring transactions, which the
         // parallel request may have missed.
         const transactionWindow =
-          data.posted > 0 ? await loadTransactionWindow(api) : firstWindow;
+          data.posted > 0 ? await loadTransactionWindow() : firstWindow;
         if (cancelled) return;
 
         setSettings(data.settings);
@@ -145,8 +101,7 @@ export function AppDataProvider({ children }) {
       cancelled = true;
     };
 
-    // Load once (and again per retry); `api` is new on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Load once (and again per retry).
   }, [reloadKey]);
 
   // Used by the "Try again" button after a failed load.
@@ -196,7 +151,7 @@ export function AppDataProvider({ children }) {
     setRecurring({ rules: data.rules, upcoming: data.upcoming });
 
     if (data.posted > 0) {
-      const loaded = await loadTransactionWindow(api);
+      const loaded = await loadTransactionWindow();
       setTransactions(loaded.transactions);
       setHasMoreTransactions(loaded.hasMore);
       refreshAccounts();
@@ -209,26 +164,6 @@ export function AppDataProvider({ children }) {
     setReminders((current) =>
       reminderId ? removeById(current, "reminder_id", reminderId) : [],
     );
-  };
-
-  const createTransaction = async (body) => {
-    const { data } = await api.post("/transactions", body);
-
-    setTransactions((current) =>
-      sortTransactions([data.transaction, ...current]),
-    );
-    refreshAccounts();
-  };
-
-  const updateTransaction = async (transactionId, changes) => {
-    const { data } = await api.patch(`/transactions/${transactionId}`, changes);
-
-    setTransactions((current) =>
-      sortTransactions(
-        replaceById(current, "transaction_id", data.transaction),
-      ),
-    );
-    refreshAccounts();
   };
 
   // Re-reads one transaction (e.g. an expense whose refunded total changed).
@@ -256,6 +191,16 @@ export function AppDataProvider({ children }) {
     if (saved.original_transaction_id) {
       refreshTransaction(saved.original_transaction_id);
     }
+  };
+
+  const createTransaction = async (body) => {
+    const { data } = await api.post("/transactions", body);
+    applySaved(data.transaction, { isNew: true });
+  };
+
+  const updateTransaction = async (transactionId, changes) => {
+    const { data } = await api.patch(`/transactions/${transactionId}`, changes);
+    applySaved(data.transaction, { isNew: false });
   };
 
   const deleteTransaction = async (transactionId) => {

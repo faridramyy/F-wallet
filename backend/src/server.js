@@ -96,5 +96,3 @@ const shutdown = (signal) => {
 // SIGINT: Usually sent when the user presses Ctrl + C in the terminal.
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
-
-export default server;

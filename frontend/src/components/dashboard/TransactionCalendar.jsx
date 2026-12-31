@@ -1,3 +1,9 @@
+import {
+  fromDateKey,
+  monthKey,
+  toDateKey,
+  todayKey,
+} from "../../lib/date-keys";
 import { useState } from "react";
 import { Repeat } from "lucide-react";
 import { cn } from "cn";
@@ -13,20 +19,16 @@ import {
 import { TransactionItem } from "../transactions/TransactionItem";
 import { TransactionList } from "../transactions/TransactionList";
 import { useAppData } from "../providers/useAppData";
-import {
-  fromDateKey,
-  monthGrid,
-  toDateKey,
-  todayKey,
-} from "../../lib/date-ranges";
+import { monthGrid } from "../../lib/date-ranges";
 import {
   formatCents,
   formatFullDay,
   formatMonthYear,
   getTransactionTitle,
 } from "../../lib/formatters";
+import { plural } from "../../lib/text";
 import { getTransactionKind } from "../../lib/transaction-kinds";
-import { daysInMonth, monthKey, summarize } from "../../lib/analytics";
+import { daysInMonth, summarize } from "../../lib/analytics";
 import { plannedTransactions } from "../../lib/recurring";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -50,7 +52,7 @@ function groupByDay(transactions, key) {
 const describeCounts = (entries, planned) =>
   [
     (entries.length > 0 || planned.length === 0) &&
-      `${entries.length} transaction${entries.length === 1 ? "" : "s"}`,
+      plural(entries.length, "transaction"),
     planned.length > 0 && `${planned.length} recurring coming up`,
   ]
     .filter(Boolean)

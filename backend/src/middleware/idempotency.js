@@ -75,112 +75,91 @@ const saveResponse = (idempotencyKeyId, status, body) => {
   );
 };
 
+const inProgress = () =>
+  createError(
+    "A request with this Idempotency-Key is still being processed.",
+    409,
+    "idempotency_in_progress",
+  );
+
 const idempotency = async (req, res, next) => {
   const key = req.headers["idempotency-key"];
   const apiTokenId = req.user?.apiTokenId;
 
   if (!key || !apiTokenId) return next();
 
-  if (typeof key !== "string" || key.length > MAX_KEY_LENGTH) {
-    return next(
-      createError(
-        `Idempotency-Key must be at most ${MAX_KEY_LENGTH} characters.`,
-        400,
-        "idempotency_key_invalid",
-      ),
+  if (key.length > MAX_KEY_LENGTH) {
+    throw createError(
+      `Idempotency-Key must be at most ${MAX_KEY_LENGTH} characters.`,
+      400,
+      "idempotency_key_invalid",
     );
   }
 
   const userId = req.user.sub;
   const requestHash = hashRequest(req);
 
-  try {
-    let existing = await findKey(userId, key);
+  let existing = await findKey(userId, key);
 
-    // An expired key can be used again.
-    if (existing && new Date(existing.expires_at) <= new Date()) {
-      await deleteKey(existing.idempotency_key_id);
-      existing = null;
-    }
-
-    if (existing) {
-      if (existing.request_hash !== requestHash) {
-        return next(
-          createError(
-            "This Idempotency-Key was already used for a different request.",
-            422,
-            "idempotency_key_reused",
-          ),
-        );
-      }
-
-      if (existing.response_status === null) {
-        return next(
-          createError(
-            "A request with this Idempotency-Key is still being processed.",
-            409,
-            "idempotency_in_progress",
-          ),
-        );
-      }
-
-      res.set("Idempotent-Replayed", "true");
-      return res
-        .status(existing.response_status)
-        .type("application/json")
-        .send(existing.response_body);
-    }
-
-    const idempotencyKeyId = randomUUID();
-
-    try {
-      await query(
-        `
-          INSERT INTO f_wallet.api_idempotency_keys (
-            idempotency_key_id,
-            user_id,
-            api_token_id,
-            idempotency_key,
-            request_hash,
-            expires_at
-          )
-          VALUES ($1, $2, $3, $4, $5, now() + make_interval(hours => $6))
-        `,
-        [idempotencyKeyId, userId, apiTokenId, key, requestHash, KEY_TTL_HOURS],
-      );
-    } catch (error) {
-      // Another request with the same key got in first.
-      if (error.code === "23505" || error.code === "40001") {
-        return next(
-          createError(
-            "A request with this Idempotency-Key is still being processed.",
-            409,
-            "idempotency_in_progress",
-          ),
-        );
-      }
-      throw error;
-    }
-
-    // Save the response before it is sent, so a retry that arrives right
-    // after it always finds it.
-    const sendJson = res.json.bind(res);
-    res.json = (body) => {
-      saveResponse(idempotencyKeyId, res.statusCode, body)
-        .catch((error) =>
-          console.error(
-            "[idempotency] Could not save response:",
-            error.message,
-          ),
-        )
-        .finally(() => sendJson(body));
-      return res;
-    };
-
-    next();
-  } catch (error) {
-    next(error);
+  // An expired key can be used again.
+  if (existing && new Date(existing.expires_at) <= new Date()) {
+    await deleteKey(existing.idempotency_key_id);
+    existing = null;
   }
+
+  if (existing) {
+    if (existing.request_hash !== requestHash) {
+      throw createError(
+        "This Idempotency-Key was already used for a different request.",
+        422,
+        "idempotency_key_reused",
+      );
+    }
+
+    if (existing.response_status === null) throw inProgress();
+
+    res.set("Idempotent-Replayed", "true");
+    return res
+      .status(existing.response_status)
+      .type("application/json")
+      .send(existing.response_body);
+  }
+
+  const idempotencyKeyId = randomUUID();
+
+  try {
+    await query(
+      `
+        INSERT INTO f_wallet.api_idempotency_keys (
+          idempotency_key_id,
+          user_id,
+          api_token_id,
+          idempotency_key,
+          request_hash,
+          expires_at
+        )
+        VALUES ($1, $2, $3, $4, $5, now() + make_interval(hours => $6))
+      `,
+      [idempotencyKeyId, userId, apiTokenId, key, requestHash, KEY_TTL_HOURS],
+    );
+  } catch (error) {
+    // Another request with the same key got in first.
+    throw error.code === "23505" ? inProgress() : error;
+  }
+
+  // Save the response before it is sent, so a retry that arrives right
+  // after it always finds it.
+  const sendJson = res.json.bind(res);
+  res.json = (body) => {
+    saveResponse(idempotencyKeyId, res.statusCode, body)
+      .catch((error) =>
+        console.error("[idempotency] Could not save response:", error.message),
+      )
+      .finally(() => sendJson(body));
+    return res;
+  };
+
+  next();
 };
 
 // Deletes keys past their 24 hours. Run periodically (see server.js).

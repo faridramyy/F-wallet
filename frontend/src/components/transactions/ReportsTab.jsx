@@ -14,6 +14,7 @@ import { EmptyState } from "../ui/empty-state";
 import { useAppData } from "../providers/useAppData";
 import { useApiData } from "../../hooks/useApiData";
 import { formatCents, formatMonthYear } from "../../lib/formatters";
+import { plural } from "../../lib/text";
 
 function Amounts({ title, items, currency }) {
   if (items.length === 0) return null;
@@ -49,7 +50,7 @@ function ReportDialog({ year, month, onClose }) {
           <DialogTitle>{formatMonthYear(year, month)}</DialogTitle>
           <DialogDescription>
             {report
-              ? `${report.transaction_count} ${report.transaction_count === 1 ? "transaction" : "transactions"}, transfers not counted as spending`
+              ? `${plural(report.transaction_count, "transaction")}, transfers not counted as spending`
               : "Monthly report"}
           </DialogDescription>
         </DialogHeader>

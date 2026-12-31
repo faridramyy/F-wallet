@@ -2,7 +2,7 @@ import { cn } from "cn";
 
 // The app icon (public/icon-192.png). In dark mode it sits on a white tile,
 // like on a phone home screen, so the black wallet stays visible.
-export function BrandMark({ className }) {
+function BrandMark({ className }) {
   return (
     <img
       src="/icon-192.png"

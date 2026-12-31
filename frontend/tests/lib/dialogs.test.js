@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { closeWithConfirm, hasChanges } from "@/lib/dialogs";
+import { changedFields, closeWithConfirm, hasChanges } from "@/lib/dialogs";
 
 test("asks before unsaved changes are lost", async () => {
   const onClose = vi.fn();
@@ -26,4 +26,11 @@ test("closes at once when nothing changed", async () => {
 test("compares forms by value", () => {
   expect(hasChanges({ a: "1" }, { a: "1" })).toBe(false);
   expect(hasChanges({ a: "1" }, { a: "2" })).toBe(true);
+});
+
+test("finds the fields that differ", () => {
+  expect(changedFields({ a: 1, b: null }, { a: 1, b: "x" })).toEqual({
+    b: null,
+  });
+  expect(changedFields({ a: 1 }, { a: 1 })).toEqual({});
 });

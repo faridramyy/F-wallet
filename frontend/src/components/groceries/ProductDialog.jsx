@@ -1,14 +1,11 @@
-import { useState } from "react";
-
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { Textarea } from "../ui/textarea";
-import { useNotifications } from "../providers/useNotifications";
-import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
+import { useFormDialog } from "../../hooks/useFormDialog";
 import { UNIT_KINDS } from "../../lib/groceries";
-import { LIMITS, firstError, productBody } from "../../lib/validation";
+import { LIMITS, productBody } from "../../lib/validation";
 
 const KIND_OPTIONS = UNIT_KINDS.map((kind) => ({
   value: kind.value,
@@ -16,41 +13,24 @@ const KIND_OPTIONS = UNIT_KINDS.map((kind) => ({
   description: `Compared per ${kind.base}`,
 }));
 
-function ProductDialogContent({ product, onClose, onSave }) {
-  const { toast, confirm } = useNotifications();
-
-  const [initialForm] = useState(() => ({
-    product_name: product?.product_name ?? "",
-    brand: product?.brand ?? "",
-    unit_kind: product?.unit_kind ?? "count",
-    notes: product?.notes ?? "",
-  }));
-  const [form, setForm] = useState(initialForm);
-  const [saving, setSaving] = useState(false);
+// Render it only while it should be open.
+//   product: the one to edit; omit to create one
+export function ProductDialog({ product, onClose, onSave }) {
+  const { form, bind, bindSelect, save, dialogProps } = useFormDialog({
+    initial: {
+      product_name: product?.product_name ?? "",
+      brand: product?.brand ?? "",
+      unit_kind: product?.unit_kind ?? "count",
+      notes: product?.notes ?? "",
+    },
+    noun: "product",
+    idPrefix: "product_",
+    onClose,
+  });
 
   const isEditing = Boolean(product);
 
-  const updateField = (name, value) =>
-    setForm((current) => ({ ...current, [name]: value }));
-
-  const bind = (name) => ({
-    id: `product_${name}`,
-    value: form[name],
-    onChange: (event) => updateField(name, event.target.value),
-  });
-
-  function handleClose() {
-    if (saving) return;
-
-    closeWithConfirm({
-      isDirty: hasChanges(form, initialForm),
-      confirm,
-      onClose,
-      noun: "product",
-    });
-  }
-
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     const body = {
@@ -60,31 +40,23 @@ function ProductDialogContent({ product, onClose, onSave }) {
       notes: form.notes.trim() || null,
     };
 
-    const problem = firstError(productBody.create, body);
-    if (problem) return toast.error(problem);
-
-    setSaving(true);
-
-    try {
-      await onSave(body);
-
-      toast.success(isEditing ? "Product updated." : "Product added.");
-      onClose();
-    } catch (err) {
-      toast.error(err.message || "Unable to save product.");
-      setSaving(false);
-    }
+    save({
+      schema: productBody.create,
+      body,
+      send: onSave,
+      success: isEditing ? "Product updated." : "Product added.",
+      failure: "Unable to save product.",
+    });
   }
 
   return (
     <FormDialog
       title={isEditing ? "Edit product" : "New product"}
       description="Something you buy regularly."
-      onClose={handleClose}
+      {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel={isEditing ? "Save changes" : "Add product"}
       submitDisabled={!form.product_name.trim()}
-      saving={saving}
     >
       <Field label="Product name" htmlFor="product_product_name">
         <Input
@@ -108,12 +80,7 @@ function ProductDialogContent({ product, onClose, onSave }) {
         htmlFor="product_unit_kind"
         hint="Prices are compared per kg, per L or per item, so different package sizes can be compared fairly."
       >
-        <Select
-          id="product_unit_kind"
-          value={form.unit_kind}
-          onValueChange={(value) => updateField("unit_kind", value)}
-          options={KIND_OPTIONS}
-        />
+        <Select {...bindSelect("unit_kind")} options={KIND_OPTIONS} />
       </Field>
 
       <Field label="Notes" htmlFor="product_notes">
@@ -126,11 +93,4 @@ function ProductDialogContent({ product, onClose, onSave }) {
       </Field>
     </FormDialog>
   );
-}
-
-// Mounted only while open, so every opening starts from a fresh form.
-export function ProductDialog(props) {
-  if (!props.open) return null;
-
-  return <ProductDialogContent key={props.product?.product_id} {...props} />;
 }

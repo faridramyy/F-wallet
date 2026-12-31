@@ -1,7 +1,4 @@
-import { query } from "../database/db.js";
-import { createReminder } from "../modules/reminders/reminders.service.js";
-import { getPreferences } from "../modules/users/users.service.js";
-import { todayIn } from "../utils/dates.js";
+import { notify } from "../modules/reminders/reminders.service.js";
 
 // For the routes a personal API token can use. Browser requests pass through.
 
@@ -21,17 +18,6 @@ export const cleanTokenBody = (req, res, next) => {
     }
   }
   next();
-};
-
-export const notify = async (userId, setting, title, description) => {
-  const preferences = await getPreferences(userId);
-  if (!preferences[setting]) return;
-
-  await createReminder(query, userId, {
-    title,
-    description,
-    dueDate: todayIn(preferences.timezone),
-  });
 };
 
 // Nobody sees a Shortcut's error on the phone, so it is shown in the app too.

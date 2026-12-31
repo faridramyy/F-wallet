@@ -4,7 +4,7 @@ import { createReminder } from "../reminders/reminders.service.js";
 
 // A row in monthly_reports says that a finished month has a report. Its
 // figures are worked out when it is opened, so later edits are included and
-// no file is stored (s3_key and file_size_bytes stay empty).
+// no file is stored.
 
 // Adds a report for every finished month with transactions, and tells the
 // user about last month's.

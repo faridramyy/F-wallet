@@ -1,24 +1,9 @@
+import { addDays, fromDateKey, toDateKey } from "./date-keys";
 import { userNow } from "./date-settings";
 import { formatShortDate, formatShortDateRange } from "./formatters";
 
-// Date helpers for "YYYY-MM-DD" keys (local time, never UTC) and the
-// preset ranges offered by the date range picker.
-
-const pad = (value) => String(value).padStart(2, "0");
-
-export const toDateKey = (date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-
-// Today as "YYYY-MM-DD", in the timezone from Settings.
-export const todayKey = () => toDateKey(userNow());
-
-export function fromDateKey(key) {
-  const [year, month, day] = key.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
-
-export const addDays = (date, days) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+// The preset ranges offered by the date range picker, and how ranges are
+// written.
 
 // Quick ranges, relative to today. `range()` returns { from, to }.
 export const DATE_PRESETS = [

@@ -9,7 +9,7 @@ const open = (props = {}) => {
   const onSave = vi.fn(async () => {});
   const onClose = vi.fn();
   const user = renderInApp(
-    <AccountDialog open onSave={onSave} onClose={onClose} {...props} />,
+    <AccountDialog onSave={onSave} onClose={onClose} {...props} />,
   );
   return { user, onSave, onClose };
 };

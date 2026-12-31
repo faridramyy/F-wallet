@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { expect, test } from "vitest";
@@ -35,9 +35,22 @@ test("an app without any data still opens", async () => {
   expect(screen.getByRole("main")).toBeTruthy();
 });
 
-test("an unknown address goes to the dashboard", async () => {
-  await openApp("/nothing");
+test.each(["/", "/dashboard/"])("%s opens the dashboard", async (path) => {
+  await openApp(path);
 
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Dashboard" }),
+  ).toBeTruthy();
+});
+
+test("an unknown address says so and leads back", async () => {
+  await openApp("/nothing");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Page not found" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("navigation")).toBeNull();
+
+  await userEvent.click(screen.getByRole("link", { name: "Go to dashboard" }));
   expect(
     await screen.findByRole("heading", { level: 1, name: "Dashboard" }),
   ).toBeTruthy();
@@ -97,3 +110,38 @@ test("the bell counts budget alerts and reminders, and dismisses", async () => {
   ).toBeTruthy();
   expect(sent("DELETE /reminders/r1")).toHaveLength(1);
 });
+
+test.each(["/dashboard", "/transactions", "/accounts", "/categories"])(
+  "the eye button hides every amount on %s and shows them again",
+  async (path) => {
+    const amount = /\$\s?[\d,]|\d\.\d{2}\b/;
+    const { user } = await openApp(path, {
+      data: {
+        budgets: [budget()],
+        reminders: [
+          {
+            reminder_id: "r1",
+            title: "Rent",
+            description: "700.00 expense, added automatically on its date.",
+            due_date: "2026-06-15",
+          },
+        ],
+      },
+      transactions: [transaction()],
+    });
+    const main = screen.getByRole("main");
+    await waitFor(() => expect(main.textContent).toMatch(amount));
+
+    await user.click(screen.getByRole("button", { name: "Hide amounts" }));
+    expect(main.textContent).not.toMatch(amount);
+    expect(main.textContent).toContain("$••••");
+    expect(localStorage.getItem("f-wallet-hide-amounts")).toBe("true");
+
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    expect((await screen.findByRole("dialog")).textContent).not.toMatch(amount);
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Show amounts" }));
+    expect(main.textContent).toMatch(amount);
+  },
+);

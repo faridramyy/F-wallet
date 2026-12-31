@@ -1,4 +1,6 @@
+import { fromDateKey } from "./date-keys";
 import { inUserTimezone, writeDate } from "./date-settings";
+import { HIDDEN_AMOUNT, amountsHidden } from "./privacy";
 
 const LOCALE = "en-CA";
 
@@ -31,10 +33,6 @@ const fullDayFormatter = new Intl.DateTimeFormat(LOCALE, {
 
 const monthNameFormatter = new Intl.DateTimeFormat(LOCALE, { month: "long" });
 const monthShortFormatter = new Intl.DateTimeFormat(LOCALE, { month: "short" });
-const monthShortYearFormatter = new Intl.DateTimeFormat(LOCALE, {
-  month: "short",
-  year: "numeric",
-});
 
 const firstOfMonth = (year, month) => new Date(year, month - 1, 1);
 
@@ -42,6 +40,8 @@ const compactFormatters = new Map();
 
 // Short money for chart axes: "$1.2K", "$15K", "$0".
 export function formatCompactCents(cents, currency = "CAD") {
+  if (amountsHidden()) return hiddenAmount(currency);
+
   let formatter = compactFormatters.get(currency);
 
   if (!formatter) {
@@ -60,7 +60,12 @@ export function formatCompactCents(cents, currency = "CAD") {
 // A 0-1 ratio as "42%".
 export const formatPercent = (ratio) => `${Math.round(ratio * 100)}%`;
 
+// The same for every amount, so its length and minus sign give nothing away.
+const hiddenAmount = (currency) => currencySymbol(currency) + HIDDEN_AMOUNT;
+
 export function formatCurrency(amount, currency = "CAD") {
+  if (amountsHidden()) return hiddenAmount(currency);
+
   return getCurrencyFormatter(currency).format(Number(amount) || 0);
 }
 
@@ -69,12 +74,9 @@ export function formatCents(cents, currency) {
   return formatCurrency(Number(cents ?? 0) / 100, currency);
 }
 
-// Months (1-based) as "November 2026", "Nov 2026", "November" and "Nov".
+// Months (1-based) as "November 2026", "November" and "Nov".
 export const formatMonthYear = (year, month) =>
   monthYearFormatter.format(firstOfMonth(year, month));
-
-export const formatMonthShortYear = (year, month) =>
-  monthShortYearFormatter.format(firstOfMonth(year, month));
 
 export const formatMonthName = (year, month) =>
   monthNameFormatter.format(firstOfMonth(year, month));
@@ -98,13 +100,7 @@ export const currencySymbol = (currency = "CAD") =>
     .find((part) => part.type === "currency")?.value ?? "$";
 
 // A "YYYY-MM-DD" string from the API, in the date format from Settings.
-// Built from its parts in LOCAL time: new Date("2026-11-22") would be parsed
-// as UTC midnight and show as Nov 21 for anyone west of UTC.
-export function formatDateKey(dateKey) {
-  const [year, month, day] = dateKey.split("-").map(Number);
-
-  return writeDate(new Date(year, month - 1, day));
-}
+export const formatDateKey = (key) => writeDate(fromDateKey(key));
 
 // The day of an ISO timestamp, in the timezone and format from Settings.
 export function formatTimestamp(value) {

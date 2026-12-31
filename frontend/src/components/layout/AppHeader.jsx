@@ -1,9 +1,14 @@
-import { Plus } from "lucide-react";
+import { Eye, EyeOff, Plus } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { NotificationBell } from "./NotificationBell";
 
-export function AppHeader({ title, onAddTransaction }) {
+export function AppHeader({
+  title,
+  hideAmounts,
+  onToggleAmounts,
+  onAddTransaction,
+}) {
   return (
     <header className="border-b border-border bg-card text-card-foreground">
       <div className="flex min-h-28 items-center justify-between gap-4 px-5 py-5 sm:px-8 lg:px-10">
@@ -18,6 +23,16 @@ export function AppHeader({ title, onAddTransaction }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-10"
+            aria-label={hideAmounts ? "Show amounts" : "Hide amounts"}
+            title={hideAmounts ? "Show amounts" : "Hide amounts"}
+            onClick={onToggleAmounts}
+          >
+            {hideAmounts ? <EyeOff /> : <Eye />}
+          </Button>
           <NotificationBell />
           <Button
             size="lg"

@@ -26,7 +26,7 @@ export const LIMITS = {
 };
 
 export const ACCOUNT_TYPES = ["checking", "savings", "credit_card", "cash"];
-export const CATEGORY_TYPES = ["income", "expense"];
+const CATEGORY_TYPES = ["income", "expense"];
 export const DATE_FORMATS = ["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"];
 export const FREQUENCIES = [
   "daily",
@@ -38,8 +38,8 @@ export const FREQUENCIES = [
   "every_six_months",
   "yearly",
 ];
-export const END_CONDITIONS = ["never", "end_date", "occurrence_count"];
-export const REMINDER_DAYS = [0, 1, 3, 7];
+const END_CONDITIONS = ["never", "end_date", "occurrence_count"];
+const REMINDER_DAYS = [0, 1, 3, 7];
 export const THEMES = ["light", "dark", "system"];
 // Days a new API token lasts; null means it never expires.
 export const TOKEN_LIFETIMES_DAYS = [30, 90, 365];

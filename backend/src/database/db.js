@@ -40,12 +40,14 @@ const getPool = () => {
 
 export const query = (text, params = []) => getPool().query(text, params);
 
+// Runs callback(run) in one database transaction. `run` works like `query`
+// above, so a helper that takes `run` works inside and outside of one.
 export const transaction = async (callback) => {
   const client = await getPool().connect();
 
   try {
     await client.query("BEGIN");
-    const result = await callback(client);
+    const result = await callback((text, params) => client.query(text, params));
     await client.query("COMMIT");
     return result;
   } catch (error) {
@@ -60,7 +62,7 @@ export const checkConnection = async () => {
   const startedAt = Date.now();
 
   const { rows } = await query(
-    "SELECT current_database() AS database, current_user AS user, now() AS server_time",
+    "SELECT current_database() AS database, current_user AS user",
   );
 
   return {

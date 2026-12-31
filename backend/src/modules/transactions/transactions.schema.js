@@ -6,6 +6,7 @@ import {
   transactionBody,
   transferBody,
 } from "../../../../shared/validation.js";
+import { idParam } from "../../utils/schema.js";
 
 const TRANSACTION_TYPES = [
   "income",
@@ -15,9 +16,9 @@ const TRANSACTION_TYPES = [
   "adjustment",
 ];
 
-export const listTransactionsSchema = z.object({
-  body: z.object({}),
+const params = idParam("transactionId");
 
+export const listTransactionsSchema = z.object({
   query: z
     .object({
       limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -32,14 +33,10 @@ export const listTransactionsSchema = z.object({
     .refine((data) => !data.from || !data.to || data.from <= data.to, {
       message: "'from' must be on or before 'to'",
     }),
-
-  params: z.object({}),
 });
 
 export const createTransactionSchema = z.object({
   body: transactionBody.create,
-  query: z.object({}),
-  params: z.object({}),
 });
 
 // Values come from Shortcuts variables, so anything readable is accepted and
@@ -58,43 +55,18 @@ export const applePaySchema = z.object({
 
 export const updateTransactionSchema = z.object({
   body: transactionBody.update,
-  query: z.object({}),
-  params: z.object({ transactionId: z.string().uuid() }),
+  params,
 });
-
-export const transactionIdSchema = z.object({
-  body: z.object({}),
-
-  query: z.object({}),
-
-  params: z.object({
-    transactionId: z.string().uuid(),
-  }),
-});
+export const transactionIdSchema = z.object({ params });
 
 // Transfers: money moving between two of the user's own accounts.
-export const createTransferSchema = z.object({
-  body: transferBody.create,
-  query: z.object({}),
-  params: z.object({}),
-});
-
+export const createTransferSchema = z.object({ body: transferBody.create });
 export const updateTransferSchema = z.object({
   body: transferBody.update,
-  query: z.object({}),
-  params: z.object({ transactionId: z.string().uuid() }),
+  params,
 });
 
 // Refunds: money returned for an expense. The expense is the URL's
 // :transactionId when creating; the refund's own id when editing.
-export const createRefundSchema = z.object({
-  body: refundBody.create,
-  query: z.object({}),
-  params: z.object({ transactionId: z.string().uuid() }),
-});
-
-export const updateRefundSchema = z.object({
-  body: refundBody.update,
-  query: z.object({}),
-  params: z.object({ transactionId: z.string().uuid() }),
-});
+export const createRefundSchema = z.object({ body: refundBody.create, params });
+export const updateRefundSchema = z.object({ body: refundBody.update, params });

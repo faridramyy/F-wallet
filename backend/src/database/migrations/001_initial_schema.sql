@@ -528,9 +528,6 @@ CREATE TABLE f_wallet.transaction_entries (
 CREATE TABLE f_wallet.budgets (
     budget_id     uuid NOT NULL,
     user_id       varchar(128) NOT NULL,
-    -- No longer used: budgets have dates now.
-    budget_year   integer,
-    budget_month  integer,
     name          varchar(100),
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now(),
@@ -549,12 +546,6 @@ CREATE TABLE f_wallet.budgets (
     CONSTRAINT fk_budgets_user
         FOREIGN KEY (user_id)
         REFERENCES f_wallet.users (user_id),
-
-    CONSTRAINT chk_budgets_month
-        CHECK (budget_month BETWEEN 1 AND 12),
-
-    CONSTRAINT chk_budgets_year
-        CHECK (budget_year BETWEEN 2000 AND 9999),
 
     -- The API also refuses budgets whose dates overlap.
     CONSTRAINT chk_budgets_dates
@@ -616,11 +607,7 @@ CREATE TABLE f_wallet.reminders (
     title                       varchar(150) NOT NULL,
     description                 text,
     due_date                    date NOT NULL,
-    email_send_at               timestamptz,
-    email_status                varchar(20) NOT NULL DEFAULT 'pending',
-    email_sent_at               timestamptz,
     status                      varchar(20) NOT NULL DEFAULT 'pending',
-    completed_at                timestamptz,
     created_at                  timestamptz NOT NULL DEFAULT now(),
     updated_at                  timestamptz NOT NULL DEFAULT now(),
 
@@ -640,25 +627,8 @@ CREATE TABLE f_wallet.reminders (
         FOREIGN KEY (user_id, recurring_rule_id)
         REFERENCES f_wallet.recurring_rules (user_id, recurring_rule_id),
 
-    CONSTRAINT chk_reminders_email_status
-        CHECK (email_status IN ('pending', 'sent', 'failed', 'cancelled')),
-
-    CONSTRAINT chk_reminders_email_sent_at
-        CHECK (
-            (email_status = 'sent' AND email_sent_at IS NOT NULL)
-            OR
-            (email_status <> 'sent' AND email_sent_at IS NULL)
-        ),
-
     CONSTRAINT chk_reminders_status
         CHECK (status IN ('pending', 'completed', 'cancelled')),
-
-    CONSTRAINT chk_reminders_completed_at
-        CHECK (
-            (status = 'completed' AND completed_at IS NOT NULL)
-            OR
-            (status <> 'completed' AND completed_at IS NULL)
-        ),
 
     CONSTRAINT chk_reminders_recurring_occurrence
         CHECK (
@@ -914,10 +884,7 @@ CREATE TABLE f_wallet.audit_logs (
     entity_type   varchar(50) NOT NULL,
     entity_id     uuid NOT NULL,
     action        varchar(50) NOT NULL,
-    old_values    jsonb,
     new_values    jsonb,
-    ip_address    varchar(45),
-    user_agent    text,
     created_at    timestamptz NOT NULL DEFAULT now(),
 
     CONSTRAINT audit_logs_pkey PRIMARY KEY (audit_log_id),
@@ -941,10 +908,7 @@ CREATE TABLE f_wallet.monthly_reports (
     report_year        integer NOT NULL,
     report_month       integer NOT NULL,
     status             varchar(20) NOT NULL DEFAULT 'pending',
-    s3_key             varchar(1024),
-    file_size_bytes    bigint,
     generated_at       timestamptz,
-    error_message      text,
     created_at         timestamptz NOT NULL DEFAULT now(),
     updated_at         timestamptz NOT NULL DEFAULT now(),
 
@@ -967,10 +931,7 @@ CREATE TABLE f_wallet.monthly_reports (
         CHECK (report_month BETWEEN 1 AND 12),
 
     CONSTRAINT chk_monthly_reports_year
-        CHECK (report_year BETWEEN 2000 AND 9999),
-
-    CONSTRAINT chk_monthly_reports_file_size
-        CHECK (file_size_bytes IS NULL OR file_size_bytes >= 0)
+        CHECK (report_year BETWEEN 2000 AND 9999)
 );
 
 
@@ -1006,10 +967,6 @@ CREATE INDEX idx_transaction_entries_user_account
 -- Scheduler: find rules that are due.
 CREATE INDEX idx_recurring_rules_status_next_date
     ON f_wallet.recurring_rules (status, next_occurrence_date);
-
--- Email job: find reminders ready to send.
-CREATE INDEX idx_reminders_email_status_send_at
-    ON f_wallet.reminders (email_status, email_send_at);
 
 -- Cleanup job: delete expired idempotency keys.
 CREATE INDEX idx_api_idempotency_keys_expires_at

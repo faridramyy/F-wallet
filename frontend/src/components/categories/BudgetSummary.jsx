@@ -1,9 +1,11 @@
+import { fromDateKey, todayKey } from "../../lib/date-keys";
 import { cn } from "cn";
 
 import { BudgetMeter } from "./BudgetMeter";
 import { useAppData } from "../providers/useAppData";
-import { describeRange, fromDateKey, todayKey } from "../../lib/date-ranges";
+import { describeRange } from "../../lib/date-ranges";
 import { formatCents } from "../../lib/formatters";
+import { plural } from "../../lib/text";
 import {
   getMonthBudget,
   getMonthContext,
@@ -59,8 +61,7 @@ export function BudgetSummary() {
             {!hasLimit ? "Spent" : isOver ? "Over budget by" : "Left to spend"}
           </p>
           <p className="text-xs text-muted-foreground">
-            {describeRange({ from, to })} · {daysLeft}{" "}
-            {daysLeft === 1 ? "day" : "days"} left
+            {describeRange({ from, to })} · {plural(daysLeft, "day")} left
           </p>
         </div>
 

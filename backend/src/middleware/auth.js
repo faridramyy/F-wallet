@@ -35,38 +35,30 @@ export const allowApiToken = async (req, res, next) => {
     return requireAuth(req, res, next);
   }
 
-  try {
-    const found = await findTokenByValue(token);
+  const found = await findTokenByValue(token);
 
-    if (!found) {
-      return next(createError("Invalid API token.", 401, "token_invalid"));
-    }
-    if (found.status !== "active") {
-      return next(
-        createError("This API token was revoked.", 401, "token_revoked"),
-      );
-    }
-    if (found.expires_at && new Date(found.expires_at) <= new Date()) {
-      return next(
-        createError("This API token has expired.", 401, "token_expired"),
-      );
-    }
-
-    req.user = {
-      sub: found.user_id,
-      email: found.email,
-      apiTokenId: found.api_token_id,
-    };
-
-    // Bookkeeping only: a failure here must not fail the request.
-    touchToken(found.api_token_id).catch((error) =>
-      console.error("[auth] Could not record token use:", error.message),
-    );
-
-    next();
-  } catch (error) {
-    next(error);
+  if (!found) {
+    throw createError("Invalid API token.", 401, "token_invalid");
   }
+  if (found.status !== "active") {
+    throw createError("This API token was revoked.", 401, "token_revoked");
+  }
+  if (found.expires_at && new Date(found.expires_at) <= new Date()) {
+    throw createError("This API token has expired.", 401, "token_expired");
+  }
+
+  req.user = {
+    sub: found.user_id,
+    email: found.email,
+    apiTokenId: found.api_token_id,
+  };
+
+  // Bookkeeping only: a failure here must not fail the request.
+  touchToken(found.api_token_id).catch((error) =>
+    console.error("[auth] Could not record token use:", error.message),
+  );
+
+  next();
 };
 
 export default requireAuth;

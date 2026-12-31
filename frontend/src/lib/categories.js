@@ -100,3 +100,17 @@ export function rollUpBudgetUsage(nodes, spentById, limitById) {
   nodes.forEach(visit);
   return usage;
 }
+
+// The form changes for picking a category: it also picks its default account,
+// when it has one that is still active.
+export function pickCategory(categoryId, categories, accounts) {
+  const accountId = categories.find(
+    (c) => c.category_id === categoryId,
+  )?.default_account_id;
+  const isActive = accounts.some((a) => a.account_id === accountId);
+
+  return {
+    category_id: categoryId,
+    ...(isActive && { account_id: accountId }),
+  };
+}
