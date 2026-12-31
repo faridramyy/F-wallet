@@ -33,6 +33,7 @@ it would delete the `data` folder. More in [docs/database.md](docs/database.md).
 | `npm run migrate`   | Applies new database changes                        |
 | `npm test`          | Runs every test, never on your data                 |
 | `npm run lint`      | Checks the frontend code                            |
+| `npm run format`    | Fixes the formatting of all files                   |
 | `npm run build`     | Builds the frontend into `frontend/dist`            |
 
 ## Documentation

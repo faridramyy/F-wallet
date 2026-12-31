@@ -4,8 +4,9 @@
 //   throw createError("Account not found.", 404);
 //   -> 404 { success: false, message: "Account not found." }
 //
-// Express passes what an async handler throws on to it. `code` is an optional machine-readable reason the client can branch on
-// (e.g. "token_expired"); `details` is an optional list of field errors.
+// Express passes what an async handler throws on to it. `code` is an optional
+// machine-readable reason the client can branch on (e.g. "token_expired");
+// `details` is an optional list of field errors.
 export const createError = (message, statusCode, code, details) => {
   const error = new Error(message);
   error.statusCode = statusCode;

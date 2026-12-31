@@ -13,6 +13,15 @@ The page works but the API or the database does not.
 2. Run `npm run db:start`, then press "Try again".
 3. Open http://localhost:4010/api/v1/health/db to check the database.
 
+## "Page not found"
+
+The app has no page at this address. Press "Go to dashboard", or check the
+address for a typing mistake.
+
+## Amounts show as $••••
+
+They are hidden. Press the eye button at the top to show them again.
+
 ## The database does not start
 
 The reason is at the end of `data/postgres.log`. If another program uses port

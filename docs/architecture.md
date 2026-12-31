@@ -71,7 +71,7 @@ There is no sign-in and no password. Two things protect the data:
 
 Anyone who can use your account on this computer can open the app.
 
-Every table still has a `user_id`, and every query filters on it.
+Every table with your data still has a `user_id`, and every query filters on it.
 
 ## Work done by itself
 

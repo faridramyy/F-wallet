@@ -3,7 +3,8 @@
 The base address is `http://localhost:4010/api/v1`. Requests and answers are
 JSON. Amounts are whole cents, dates are `YYYY-MM-DD`, ids are UUIDs.
 
-Success: `{ "success": true, "data": { ... } }`
+Success: `{ "success": true, "data": { ... } }`, with status 201 when something
+was added and 200 otherwise.
 
 Error: `{ "success": false, "message": "...", "code": "...", "errors": [...] }`.
 `code` and `errors` (one entry per wrong field) are only there when they apply.
@@ -42,20 +43,20 @@ Deleting one for good keeps its transactions, without a category.
 
 ## Transactions
 
-| Request                              | Does                                                                                                                 |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `GET /transactions`                  | Newest first. Optional: `limit` (up to 200), `offset`, `account_id`, `category_id`, `transaction_type`, `from`, `to` |
-| `GET /transactions/:id`              | One transaction                                                                                                      |
-| `POST /transactions`                 | Adds an income or expense. Also takes an API token                                                                   |
-| `PATCH /transactions/:id`            | Changes an income or expense                                                                                         |
-| `DELETE /transactions/:id`           | Moves it to Deleted                                                                                                  |
-| `POST /transactions/transfers`       | Adds a transfer; `PATCH /transactions/transfers/:id` changes it                                                      |
-| `POST /transactions/:id/refunds`     | Refunds an expense; `PATCH /transactions/refunds/:id` changes it                                                     |
-| `POST /transactions/apple-pay`       | Adds an Apple Pay payment. Also takes an API token                                                                   |
-| `GET /transactions/deleted`          | What is in Deleted                                                                                                   |
-| `POST /transactions/:id/restore`     | Puts one back                                                                                                        |
-| `DELETE /transactions/:id/permanent` | Deletes one for good                                                                                                 |
-| `DELETE /transactions/deleted`       | Deletes everything in Deleted for good                                                                               |
+| Request                              | Does                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `GET /transactions`                  | Newest first. Optional: `limit` (50, up to 200), `offset`, `account_id`, `category_id`, `transaction_type`, `from`, `to` |
+| `GET /transactions/:id`              | One transaction                                                                                                          |
+| `POST /transactions`                 | Adds an income or expense. Also takes an API token                                                                       |
+| `PATCH /transactions/:id`            | Changes an income or expense                                                                                             |
+| `DELETE /transactions/:id`           | Moves it to Deleted                                                                                                      |
+| `POST /transactions/transfers`       | Adds a transfer; `PATCH /transactions/transfers/:id` changes it                                                          |
+| `POST /transactions/:id/refunds`     | Refunds an expense; `PATCH /transactions/refunds/:id` changes it                                                         |
+| `POST /transactions/apple-pay`       | Adds an Apple Pay payment. Also takes an API token                                                                       |
+| `GET /transactions/deleted`          | What is in Deleted                                                                                                       |
+| `POST /transactions/:id/restore`     | Puts one back                                                                                                            |
+| `DELETE /transactions/:id/permanent` | Deletes one for good                                                                                                     |
+| `DELETE /transactions/deleted`       | Deletes everything in Deleted for good                                                                                   |
 
 ## Budgets
 
@@ -115,5 +116,7 @@ transactions (`POST /transactions` and `POST /transactions/apple-pay`); every
 other address refuses it.
 
 With the header `Idempotency-Key: <any unique text>`, sending the same request
-again within 24 hours returns the first answer instead of adding a second
-transaction.
+again within 24 hours returns the first answer, with the header
+`Idempotent-Replayed: true`, instead of adding a second transaction. A different
+request with the same key is refused with 422. A request that failed can be sent
+again with its key. The header only works together with a token.

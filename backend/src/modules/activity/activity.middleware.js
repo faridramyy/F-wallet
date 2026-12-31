@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { query } from "../../database/db.js";
 
-// Records every successful change in audit_logs: what was changed and how. It stores which fields were sent, never their values, so the
-// log holds no amounts or notes.
+// Records every successful change in audit_logs: what was changed and how. It
+// stores which fields were sent, never their values, so the log holds no
+// amounts or notes.
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 

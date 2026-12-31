@@ -3,8 +3,8 @@
 ## Dashboard
 
 One month at a time; the arrows go to other months. It shows totals, cash flow,
-spending pace, spending by category, accounts, the budget, what is coming up
-and recent transactions.
+insights, spending pace, spending by category, accounts, the budget, what is
+coming up and recent transactions.
 
 The **calendar** shows each day's transactions. Recurring ones have a repeat
 icon, and are faded while they are still to come. They are only shown there,
@@ -47,7 +47,10 @@ Without a budget for today it shows this month's spending.
 Below it, each category shows its spending and limit. A parent category counts
 its sub-categories too. The bar is green, then amber from 80% of the limit.
 When it is over, the bright red part is what went over the limit. The "…" menu
-edits or archives a category.
+edits or archives a category. Drag a category to change the order.
+
+A category can have a default account, which a new transaction then picks by
+itself. Deleting a category for good keeps its transactions, without a category.
 
 A budget has a start and an end date, and budgets may not overlap. With
 "reset every month", its limits apply to each month from the start date instead
@@ -56,7 +59,11 @@ of the whole period. What is left does not carry over to the next month.
 ## Groceries
 
 Record what a product costs in each store. Prices are compared per kilogram,
-litre or item, so different package sizes can be compared.
+litre or item, so different package sizes can be compared. Sale prices are
+compared separately from regular ones.
+
+A store or product can be archived: it is hidden and gets no new prices, but
+keeps its old ones. Deleting it for good deletes its prices too.
 
 ## Settings
 
@@ -75,5 +82,14 @@ and so do the amounts inside a form you open to edit.
 ## Notifications
 
 The bell shows recurring payments coming up, categories at 80% of their budget
-or more, Apple Pay payments that could not be recorded, and finished monthly
-reports.
+or more, Apple Pay payments that could not be recorded or used an unknown card,
+and finished monthly reports. Each kind can be turned off in Settings. A budget
+alert stays until spending is back under 80%; the others can be dismissed.
+
+A recurring transaction also has its own reminder switch. It only works while
+"Recurring transaction reminders" is on in Settings.
+
+## Wrong addresses
+
+An address the app does not have shows "Page not found", with a button to the
+dashboard.

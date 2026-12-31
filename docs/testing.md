@@ -5,7 +5,8 @@ npm test
 ```
 
 Runs both parts: `npm run test:backend` and `npm run test:frontend`. The tests
-never use your data.
+never use your data. `npm test` starts Postgres first; before
+`npm run test:backend` alone, run `npm run db:start` if it is not running.
 
 | Folder                      | What it tests                                        |
 | --------------------------- | ---------------------------------------------------- |
@@ -13,7 +14,7 @@ never use your data.
 | `backend/tests/unit`        | Calculations and validation rules                    |
 | `frontend/tests/lib`        | Calculations and formatting                          |
 | `frontend/tests/hooks`      | Shared React hooks                                   |
-| `frontend/tests/components` | Forms                                                |
+| `frontend/tests/components` | Forms and shared controls                            |
 | `frontend/tests/pages`      | The whole app, page by page, with a fake API         |
 
 Each file in `backend/tests/api` makes a temporary database named
@@ -27,7 +28,7 @@ answer fails the test.
 To run one file:
 
 ```bash
-npm run test:backend -- tests/api/budgets.test.js
+node --test backend/tests/api/budgets.test.js
 ```
 
 ```bash
@@ -44,5 +45,4 @@ Not tested: how the pages look, dragging, and a real iPhone.
 2. Backend tests, with their own Postgres
 3. Frontend tests
 
-Before pushing, fix the formatting with `npm run format:frontend` and
-`npm run format:backend`.
+Before pushing, fix the formatting with `npm run format`.

@@ -18,7 +18,9 @@ are in `components/ui`; some are built on Base UI.
 `/transactions?account=<id>` opens the list filtered to one account. That is
 where a card on the Accounts page leads.
 
-The menu is defined in `lib/navigation.js`, the addresses in `App.jsx`.
+The menu is defined in `lib/navigation.js`, the addresses in `App.jsx`. A new
+page needs both: an address that is not in the menu shows `NotFoundPage`, which
+has no menu or header and does not wait for the data.
 
 ## Data
 
@@ -53,6 +55,10 @@ Render a form dialog only while it is open, so it always starts fresh.
 | --------------------------------------- | ------------------------------------------ |
 | Totals, charts, which budget is current | `lib/analytics.js`, `lib/budget-period.js` |
 | Account balances and card debt          | `lib/accounts.js`                          |
+| Hiding amounts (the eye button)         | `lib/privacy.js`                           |
+| Comparing grocery prices                | `lib/groceries.js`                         |
+| How much history is loaded              | `lib/analytics.js`, `lib/transactions.js`  |
+| What a form accepts                     | `shared/validation.js`                     |
 | Categories inside categories            | `lib/categories.js`                        |
 | Coming recurring transactions           | `lib/recurring.js`, `shared/schedule.js`   |
 | Filters on the transactions page        | `lib/transaction-filters.js`               |
