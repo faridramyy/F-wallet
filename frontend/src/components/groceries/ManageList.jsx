@@ -5,7 +5,7 @@ import { IconButton } from "../ui/icon-button";
 import { ArchivedList } from "../common/ArchivedList";
 
 // The Products and Stores tabs: active items with edit/archive, and the
-// archived ones underneath with restore.
+// archived ones underneath with restore and delete.
 //   items: [{ id, title, subtitle, archived, archivedAt, source }]
 export function ManageList({
   noun,
@@ -15,6 +15,7 @@ export function ManageList({
   onEdit,
   onArchive,
   onRestore,
+  onDelete,
 }) {
   const active = items.filter((item) => !item.archived);
   const archived = items.filter((item) => item.archived);
@@ -56,7 +57,12 @@ export function ManageList({
       )}
 
       {archived.length > 0 && (
-        <ArchivedList noun={noun} items={archived} onRestore={onRestore} />
+        <ArchivedList
+          noun={noun}
+          items={archived}
+          onRestore={onRestore}
+          onDelete={onDelete}
+        />
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import {
   Plus,
 } from "lucide-react";
 
+import { AmountField } from "./AmountField";
 import { FormDialog } from "../common/FormDialog";
 import { Button } from "../ui/button";
 import { Field } from "../ui/field";
@@ -15,11 +16,7 @@ import { Select } from "../ui/select";
 import { TabBar } from "../ui/tab-bar";
 import { Textarea } from "../ui/textarea";
 import { useNotifications } from "../providers/useNotifications";
-import {
-  centsToInput,
-  currencySymbol,
-  dollarsToCents,
-} from "../../lib/formatters";
+import { centsToInput, dollarsToCents } from "../../lib/formatters";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
 import { todayKey } from "../../lib/date-ranges";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
@@ -130,7 +127,6 @@ function AddTransactionDialogContent({
   const close = () => onOpenChange(false);
 
   const account = accounts.find((a) => a.account_id === form.account_id);
-  const symbol = currencySymbol(account?.currency);
 
   // Categories of the chosen type, parents with their sub-categories. If the
   // transaction's category was archived later it is no longer listed, so it
@@ -283,24 +279,11 @@ function AddTransactionDialogContent({
         </p>
       )}
 
-      {/* The amount leads, large, with the account's currency symbol. */}
-      <Field label="Amount" htmlFor="amount">
-        <div className="relative">
-          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-lg text-muted-foreground">
-            {symbol}
-          </span>
-          <Input
-            id="amount"
-            required
-            inputMode="decimal"
-            value={form.amount}
-            onChange={(event) => updateField({ amount: event.target.value })}
-            placeholder="0.00"
-            autoFocus
-            className="h-12 pl-9 text-2xl font-semibold tabular-nums md:text-2xl"
-          />
-        </div>
-      </Field>
+      <AmountField
+        value={form.amount}
+        onValueChange={(amount) => updateField({ amount })}
+        currency={account?.currency}
+      />
 
       {isTransfer ? (
         <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">

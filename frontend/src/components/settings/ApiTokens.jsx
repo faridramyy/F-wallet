@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "../providers/useAuth";
-import { Check, Copy, KeyRound, Plus, Sparkles, Trash2 } from "lucide-react";
+import {
+  Ban,
+  Check,
+  Copy,
+  KeyRound,
+  Plus,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { cn } from "cn";
 
 import { FormDialog } from "../common/FormDialog";
@@ -20,6 +27,8 @@ import { Select } from "../ui/select";
 import { useNotifications } from "../providers/useNotifications";
 import { useAppData } from "../providers/useAppData";
 import { createApi } from "../../lib/api";
+import { removeById } from "../../lib/collections";
+import { confirmDeleteForever } from "../../lib/dialogs";
 import { formatTimestamp } from "../../lib/formatters";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
 import { buildShortcutPrompt } from "../../lib/shortcut-prompt";
@@ -138,7 +147,6 @@ function CopyField({ label, value, mono = true }) {
 }
 
 function CreateTokenDialog({ onClose, onCreated }) {
-  const auth = useAuth();
   const { toast } = useNotifications();
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("90");
@@ -157,7 +165,7 @@ function CreateTokenDialog({ onClose, onCreated }) {
     setSaving(true);
 
     try {
-      const { data } = await createApi(auth).post("/api-tokens", body);
+      const { data } = await createApi().post("/api-tokens", body);
       onCreated(data);
     } catch (requestError) {
       toast.error(requestError.message || "Couldn't create the token.");
@@ -201,17 +209,16 @@ function CreateTokenDialog({ onClose, onCreated }) {
 // Shown once, right after creating: the only time the token is visible.
 function NewTokenDialog({ token, onClose }) {
   const { accounts, categories } = useAppData();
+  const [fallbackId, setFallbackId] = useState("");
   const [accountId, setAccountId] = useState(accounts[0]?.account_id ?? "");
   const [categoryId, setCategoryId] = useState("");
   const body = exampleBody(accountId, categoryId);
   const url = `${API_BASE_URL}/transactions`;
+  const applePayUrl = `${url}/apple-pay`;
   const prompt = buildShortcutPrompt({
-    url,
+    url: applePayUrl,
     token,
-    accounts,
-    categories,
-    defaultAccountId: accountId,
-    defaultCategoryId: categoryId,
+    accountId: fallbackId,
   });
 
   return (
@@ -235,7 +242,99 @@ function NewTokenDialog({ token, onClose }) {
           <CopyField label="Token" value={token} />
 
           <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
-            <p className="font-medium">Add a transaction</p>
+            <p className="font-medium">Record Apple Pay on your iPhone</p>
+
+            {IS_LOCAL_API && (
+              <p className="rounded-md bg-destructive/10 p-2.5 text-xs text-destructive">
+                The API address is on this computer ({API_BASE_URL}), so your
+                iPhone can't reach it. Only scripts on this computer can.
+              </p>
+            )}
+
+            <ol className="list-decimal space-y-3 pl-4 marker:text-muted-foreground">
+              <li>
+                In Shortcuts, open Automation and add <b>Transaction</b>. Select
+                your cards and <b>Run Immediately</b>, then a new blank
+                automation.
+              </li>
+              <li className="space-y-2">
+                <p>
+                  Add <b>Get Contents of URL</b>, method <b>POST</b>, with this
+                  URL and one header named <b>Authorization</b>:
+                </p>
+                <CopyField label="Apple Pay URL" value={applePayUrl} />
+                <CopyField
+                  label="Authorization header"
+                  value={`Bearer ${token}`}
+                />
+              </li>
+              <li>
+                <p>
+                  Set Request Body to <b>JSON</b> and add three Text fields.
+                  Each value is Shortcut Input; tap it to pick the property:
+                </p>
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+                  <dt>
+                    <code>amount</code>
+                  </dt>
+                  <dd>Amount</dd>
+                  <dt>
+                    <code>merchant</code>
+                  </dt>
+                  <dd>Merchant</dd>
+                  <dt>
+                    <code>card</code>
+                  </dt>
+                  <dd>Card or Pass</dd>
+                </dl>
+              </li>
+              <li>
+                Add <b>Get Dictionary Value</b> for the key <code>message</code>
+                , then <b>Show Notification</b> with that value.
+              </li>
+            </ol>
+
+            <p className="text-xs text-muted-foreground">
+              The card is matched to an account by its last four digits or its
+              name. The category is copied from your last expense at the same
+              merchant.
+            </p>
+
+            <Field
+              label="If no account matches the card"
+              htmlFor="token_fallback_account"
+            >
+              <Select
+                id="token_fallback_account"
+                value={fallbackId}
+                onValueChange={setFallbackId}
+                options={accountOptions(accounts, {
+                  none: "Don't record it, notify me",
+                })}
+              />
+            </Field>
+            {fallbackId && (
+              <CopyField
+                label="Fourth Text field: account_id"
+                value={fallbackId}
+              />
+            )}
+
+            <div className="flex items-start justify-between gap-3 border-t border-border pt-3">
+              <p className="flex-1 text-xs text-muted-foreground">
+                <Sparkles
+                  aria-hidden="true"
+                  className="mr-1 inline size-3.5 align-text-bottom"
+                />
+                Or copy these steps as a prompt for an AI assistant. It contains
+                your token, so use one you trust.
+              </p>
+              <CopyButton text={prompt} label="Copy prompt" />
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
+            <p className="font-medium">Any other script</p>
             <CopyField label="URL" value={url} />
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
               <dt className="text-muted-foreground">Method</dt>
@@ -294,38 +393,6 @@ function NewTokenDialog({ token, onClose }) {
               in cents: 1299 is 12.99.
             </p>
           </div>
-
-          <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="flex items-center gap-1.5 font-medium">
-                  <Sparkles className="size-4 text-muted-foreground" />
-                  Apple Pay Shortcut prompt
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Paste this into Siri (or any AI assistant) to have it build a
-                  Shortcut that records every Apple Pay payment. It has your
-                  token, every account and category ID, and the account and
-                  category picked above as defaults.
-                </p>
-              </div>
-              <CopyButton text={prompt} label="Copy prompt" />
-            </div>
-
-            {IS_LOCAL_API && (
-              <p className="rounded-md bg-destructive/10 p-2.5 text-xs text-destructive">
-                The API address is on this computer ({API_BASE_URL}), so your
-                iPhone can't reach it. Use the deployed address in the Shortcut.
-              </p>
-            )}
-
-            <pre className="max-h-64 overflow-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap">
-              {prompt}
-            </pre>
-            <p className="text-xs text-muted-foreground">
-              The prompt contains your token. Only paste it on your own device.
-            </p>
-          </div>
         </div>
 
         <DialogFooter className="mx-0 mb-0">
@@ -336,7 +403,7 @@ function NewTokenDialog({ token, onClose }) {
   );
 }
 
-function TokenRow({ token, onRevoke }) {
+function TokenRow({ token, onRevoke, onDelete }) {
   const status = tokenStatus(token);
 
   return (
@@ -376,14 +443,12 @@ function TokenRow({ token, onRevoke }) {
         </p>
       </div>
 
-      {token.status === "active" && (
-        <IconButton
-          label={`Revoke ${token.token_name}`}
-          icon={Trash2}
-          tone="destructive"
-          onClick={() => onRevoke(token)}
-        />
-      )}
+      <IconButton
+        label={`${status ? "Delete" : "Revoke"} ${token.token_name}`}
+        icon={status ? Trash2 : Ban}
+        tone="destructive"
+        onClick={() => (status ? onDelete(token) : onRevoke(token))}
+      />
     </li>
   );
 }
@@ -391,7 +456,6 @@ function TokenRow({ token, onRevoke }) {
 // Settings section: personal API tokens for scripts such as an iPhone
 // Shortcut. Lists them, creates one (shown once) and revokes them.
 export function ApiTokensSection() {
-  const auth = useAuth();
   const { toast, confirm } = useNotifications();
   const [tokens, setTokens] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -400,13 +464,11 @@ export function ApiTokensSection() {
 
   // Bumped by "Try again" to fetch the list again.
   const [attempt, setAttempt] = useState(0);
-  const userId = auth.user?.profile?.sub;
 
-  // Fetch when the signed-in user changes (not on every token renewal).
   useEffect(() => {
     let cancelled = false;
 
-    createApi(auth)
+    createApi()
       .get("/api-tokens")
       .then(({ data }) => !cancelled && setTokens(data.api_tokens))
       .catch((error) => {
@@ -418,8 +480,7 @@ export function ApiTokensSection() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, attempt]);
+  }, [toast, attempt]);
 
   function handleRetry() {
     setLoadFailed(false);
@@ -443,7 +504,7 @@ export function ApiTokensSection() {
     if (!confirmed) return;
 
     try {
-      const { data } = await createApi(auth).delete(
+      const { data } = await createApi().delete(
         `/api-tokens/${token.api_token_id}`,
       );
       setTokens((current) =>
@@ -454,6 +515,24 @@ export function ApiTokensSection() {
       toast.success("Token revoked.");
     } catch (error) {
       toast.error(error.message || "Couldn't revoke the token.");
+    }
+  }
+
+  async function handleDelete(token) {
+    const confirmed = await confirmDeleteForever(confirm, {
+      name: token.token_name,
+      consequence: "Transactions it added stay.",
+    });
+    if (!confirmed) return;
+
+    try {
+      await createApi().delete(`/api-tokens/${token.api_token_id}/permanent`);
+      setTokens((current) =>
+        removeById(current, "api_token_id", token.api_token_id),
+      );
+      toast.success("Token deleted.");
+    } catch (error) {
+      toast.error(error.message || "Couldn't delete the token.");
     }
   }
 
@@ -489,6 +568,7 @@ export function ApiTokensSection() {
             key={token.api_token_id}
             token={token}
             onRevoke={handleRevoke}
+            onDelete={handleDelete}
           />
         ))}
       </ul>

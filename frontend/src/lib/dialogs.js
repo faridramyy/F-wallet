@@ -20,3 +20,13 @@ export async function closeWithConfirm({ isDirty, confirm, onClose, noun }) {
 // True when two plain form objects differ.
 export const hasChanges = (current, initial) =>
   JSON.stringify(current) !== JSON.stringify(initial);
+
+// Asks before something is deleted for good. `consequence` says what goes
+// with it.
+export const confirmDeleteForever = (confirm, { name, consequence }) =>
+  confirm({
+    title: "Delete permanently?",
+    description: `"${name}" will be deleted for good. ${consequence} This can't be undone.`,
+    confirmText: "Delete permanently",
+    variant: "destructive",
+  });

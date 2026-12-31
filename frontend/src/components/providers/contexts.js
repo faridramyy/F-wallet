@@ -4,4 +4,3 @@ import { createContext } from "react";
 // (a component file should export only components).
 export const AppDataContext = createContext(null);
 export const NotificationContext = createContext(null);
-export const AuthContext = createContext(null);

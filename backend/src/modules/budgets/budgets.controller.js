@@ -8,6 +8,7 @@ const budgetColumns = `
   start_date::text AS start_date,
   end_date::text AS end_date,
   name,
+  COALESCE(resets_monthly, FALSE) AS resets_monthly,
   created_at,
   updated_at
 `;
@@ -44,6 +45,7 @@ const getBudgetWithAllocations = async (client, userId, budgetId) => {
         b.start_date::text AS start_date,
         b.end_date::text AS end_date,
         b.name,
+        COALESCE(b.resets_monthly, FALSE) AS resets_monthly,
         b.created_at,
         b.updated_at,
         bc.budget_category_id,
@@ -88,6 +90,7 @@ const getBudgetWithAllocations = async (client, userId, budgetId) => {
     start_date: firstRow.start_date,
     end_date: firstRow.end_date,
     name: firstRow.name,
+    resets_monthly: firstRow.resets_monthly,
     created_at: firstRow.created_at,
     updated_at: firstRow.updated_at,
     allocations,
@@ -112,6 +115,7 @@ export const fetchBudgets = async (userId, year) => {
         b.start_date::text AS start_date,
         b.end_date::text AS end_date,
         b.name,
+        COALESCE(b.resets_monthly, FALSE) AS resets_monthly,
         b.created_at,
         b.updated_at,
         bc.budget_category_id,
@@ -145,6 +149,7 @@ export const fetchBudgets = async (userId, year) => {
         start_date: row.start_date,
         end_date: row.end_date,
         name: row.name,
+        resets_monthly: row.resets_monthly,
         created_at: row.created_at,
         updated_at: row.updated_at,
         allocations: [],
@@ -209,7 +214,7 @@ export const getBudget = async (req, res, next) => {
 // POST /api/v1/budgets
 export const createBudget = async (req, res, next) => {
   try {
-    const { start_date, end_date, name } = req.validated.body;
+    const { start_date, end_date, name, resets_monthly } = req.validated.body;
 
     await upsertUser(req.user);
     await assertNoOverlap(req.user.sub, start_date, end_date);
@@ -223,12 +228,20 @@ export const createBudget = async (req, res, next) => {
           user_id,
           start_date,
           end_date,
-          name
+          name,
+          resets_monthly
         )
-        VALUES ($1, $2, $3, $4, $5)
+        VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING ${budgetColumns}
       `,
-      [budgetId, req.user.sub, start_date, end_date, name ?? null],
+      [
+        budgetId,
+        req.user.sub,
+        start_date,
+        end_date,
+        name ?? null,
+        resets_monthly ?? false,
+      ],
     );
 
     res.status(201).json({
@@ -251,7 +264,7 @@ export const updateBudget = async (req, res, next) => {
     const { budgetId } = req.validated.params;
     const updates = req.validated.body;
 
-    const allowedFields = ["start_date", "end_date", "name"];
+    const allowedFields = ["start_date", "end_date", "name", "resets_monthly"];
 
     if (updates.start_date) {
       await assertNoOverlap(

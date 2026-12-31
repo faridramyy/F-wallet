@@ -121,8 +121,9 @@ function BudgetAllocationDialogContent({
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
-            Enter the maximum amount you plan to spend in each category. Leave a
-            category at zero if you don't want to allocate a budget to it.
+            Enter the maximum amount you plan to spend in each category
+            {budget.resets_monthly && " every month"}. Leave a category at zero
+            if you don't want to allocate a budget to it.
           </p>
 
           {expenseCategories.map((category) => {
@@ -158,7 +159,9 @@ function BudgetAllocationDialogContent({
       )}
 
       <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-4">
-        <span className="text-sm font-medium">Total allocated</span>
+        <span className="text-sm font-medium">
+          {budget.resets_monthly ? "Allocated each month" : "Total allocated"}
+        </span>
         <span className="text-lg font-semibold tabular-nums">
           {formatCents(totalCents, currency)}
         </span>

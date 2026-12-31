@@ -2,8 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { query } from "../../database/db.js";
 
-// Personal API tokens let scripts (e.g. an iPhone Shortcut) call a few
-// endpoints without signing in through Cognito.
+// Personal API tokens let scripts (e.g. an iPhone Shortcut) add transactions.
 //
 // A token looks like "fw_<43 url-safe characters>" (32 random bytes). Only
 // its SHA-256 hash is stored, so the token itself is shown once, when it is

@@ -1,6 +1,8 @@
 // Pure calculations over the loaded transactions, for overview cards and
 // dashboard charts. All money is in integer cents.
 
+import { budgetPeriod } from "./budget-period";
+import { userNow } from "./date-settings";
 import { formatMonthShort } from "./formatters";
 
 // The dashboard can look back this many months (including this one), and
@@ -29,7 +31,7 @@ export function shiftMonth(year, month, offset) {
 }
 
 // The current month, the previous one, and today's day of the month.
-export function getMonthContext(now = new Date()) {
+export function getMonthContext(now = userNow()) {
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
 
@@ -43,7 +45,7 @@ export function getMonthContext(now = new Date()) {
 // Context for a chosen month: that month, the one before, how many of its
 // days count ("today" for the current month, all of them for a past or
 // future one), and whether it is the current month.
-export function getSelectedMonthContext(year, month, now = new Date()) {
+export function getSelectedMonthContext(year, month, now = userNow()) {
   const isCurrent = year === now.getFullYear() && month === now.getMonth() + 1;
   const days = daysInMonth(year, month);
 
@@ -57,7 +59,7 @@ export function getSelectedMonthContext(year, month, now = new Date()) {
 }
 
 // The last `count` months, oldest first, with a short label ("Jun").
-export function lastMonths(count, now = new Date()) {
+export function lastMonths(count, now = userNow()) {
   const { current } = getMonthContext(now);
 
   return Array.from({ length: count }, (_, index) => {
@@ -239,8 +241,9 @@ export function niceScale(value, tickCount = 4) {
 }
 
 // The budget for a month: the one covering today for the current month, the
-// first one touching the month otherwise. `from` and `to` are the dates it
-// covers, or the whole month without a budget.
+// first one touching the month otherwise. `from` and `to` are the dates its
+// limits apply to (for a budget that resets monthly, the period starting in
+// a past or future month), or the whole month without a budget.
 //   allocations: its active expense-category allocations
 //   totalCents: what was budgeted across those categories (0 without a budget)
 export function getMonthBudget(budgets, year, month) {
@@ -258,14 +261,17 @@ export function getMonthBudget(budgets, year, month) {
       .filter((b) => b.start_date <= to && b.end_date >= from)
       .sort((a, b) => a.start_date.localeCompare(b.start_date))[0] ?? null;
 
+  const period = budget
+    ? budgetPeriod(budget, to < budget.end_date ? to : budget.end_date)
+    : { from: first, to: last };
+
   const allocations = (budget?.allocations ?? []).filter(
     (a) => a.category_type === "expense" && !a.category_is_archived,
   );
 
   return {
     budget,
-    from: budget?.start_date ?? first,
-    to: budget?.end_date ?? last,
+    ...period,
     allocations,
     totalCents: allocations.reduce(
       (sum, a) => sum + Number(a.allocated_cents ?? 0),
@@ -293,4 +299,26 @@ export function expenseCentsByCategory(transactions) {
   }
 
   return spending;
+}
+
+// Budget limits that are nearly used up (80%) or passed, for the budget
+// covering today, most used first.
+export function budgetAlerts(budgets, transactions) {
+  const { current } = getMonthContext();
+  const { allocations, from, to } = getMonthBudget(
+    budgets,
+    current.year,
+    current.month,
+  );
+  const spending = expenseCentsByCategory(inDateRange(transactions, from, to));
+
+  return allocations
+    .map((a) => ({
+      id: a.category_id,
+      name: a.category_name,
+      spentCents: spending[a.category_id] ?? 0,
+      limitCents: Number(a.allocated_cents ?? 0),
+    }))
+    .filter((a) => a.limitCents > 0 && a.spentCents >= a.limitCents * 0.8)
+    .sort((a, b) => b.spentCents / b.limitCents - a.spentCents / a.limitCents);
 }

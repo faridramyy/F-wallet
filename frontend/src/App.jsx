@@ -1,5 +1,4 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { useAuth } from "./components/providers/useAuth";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { cn } from "cn";
@@ -46,16 +45,8 @@ const SettingsPage = lazyNamed(
   () => import("./pages/SettingsPage"),
   "SettingsPage",
 );
-const LoginPage = lazy(() => import("./pages/LoginPage"));
 
-// Screens shown before the user's settings are known use the last theme
-// chosen on this device.
-function StoredTheme({ children }) {
-  useTheme(getStoredTheme());
-  return children;
-}
-
-// Everything the user sees after signing in. It is rendered inside
+// Everything the user sees. It is rendered inside
 // AppDataProvider, which has already started loading all of the user's data.
 function AppShell() {
   const location = useLocation();
@@ -212,54 +203,14 @@ function AppShell() {
   );
 }
 
-// Toasts and confirm dialogs work on every screen, including sign-in and the
-// "couldn't load your data" screen.
+// Toasts and confirm dialogs work on every screen, including the "couldn't
+// load your data" screen.
 export default function App() {
   return (
     <NotificationProvider>
-      <AuthGate />
+      <AppDataProvider>
+        <AppShell />
+      </AppDataProvider>
     </NotificationProvider>
-  );
-}
-
-function AuthGate() {
-  const auth = useAuth();
-
-  if (auth.isLoading) {
-    return (
-      <StoredTheme>
-        <FullScreenMessage spinner message="Signing you in..." />
-      </StoredTheme>
-    );
-  }
-
-  if (auth.error) {
-    return (
-      <StoredTheme>
-        <FullScreenMessage message="We couldn't reach the sign-in service.">
-          <Button variant="outline" onClick={auth.refreshUser}>
-            Try again
-          </Button>
-        </FullScreenMessage>
-      </StoredTheme>
-    );
-  }
-
-  if (!auth.isAuthenticated) {
-    return (
-      <StoredTheme>
-        <Suspense fallback={<FullScreenMessage spinner message="Loading..." />}>
-          <LoginPage />
-        </Suspense>
-      </StoredTheme>
-    );
-  }
-
-  // The provider is mounted only while signed in, so it fetches the user's
-  // data once per sign-in and drops it on sign-out.
-  return (
-    <AppDataProvider>
-      <AppShell />
-    </AppDataProvider>
   );
 }

@@ -7,9 +7,8 @@
 // Rules that stay on one side, on purpose:
 //   Server: URL ids and query strings, ownership, uniqueness, overlapping
 //     budgets, how much of an expense can still be refunded.
-//   Browser: turning typed text ("12.50") into cents, the short lists of
-//     currencies and timezones offered, and the sign-in forms (Cognito
-//     decides those).
+//   Browser: turning typed text ("12.50") into cents, and the short lists
+//     of currencies and timezones offered.
 import { z } from "zod";
 
 // ---------------------------------------------------------------- limits
@@ -23,11 +22,24 @@ export const LIMITS = {
   notes: 2000,
   dayOfMonth: { min: 1, max: 31 },
   recurringWindowDays: { min: 1, max: 90 },
+  occurrences: { min: 1, max: 1000 },
 };
 
 export const ACCOUNT_TYPES = ["checking", "savings", "credit_card", "cash"];
 export const CATEGORY_TYPES = ["income", "expense"];
 export const DATE_FORMATS = ["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"];
+export const FREQUENCIES = [
+  "daily",
+  "weekly",
+  "biweekly",
+  "monthly",
+  "every_two_months",
+  "quarterly",
+  "every_six_months",
+  "yearly",
+];
+export const END_CONDITIONS = ["never", "end_date", "occurrence_count"];
+export const REMINDER_DAYS = [0, 1, 3, 7];
 export const THEMES = ["light", "dark", "system"];
 // Days a new API token lasts; null means it never expires.
 export const TOKEN_LIFETIMES_DAYS = [30, 90, 365];
@@ -183,6 +195,8 @@ export const budgetBody = bodies(
     start_date: dateString,
     end_date: dateString,
     name: optionalText("Budget name", LIMITS.name),
+    // Limits apply to each month from start_date, not to the whole period.
+    resets_monthly: z.boolean().optional(),
   },
   "budget",
   [
@@ -272,6 +286,42 @@ export const refundBody = bodies(
   "refund",
 );
 
+// A transaction that repeats. Always sent whole, also when editing, because
+// the end condition decides which of its fields may be set.
+export const recurringBody = z
+  .object({
+    transaction_type: z.enum(CATEGORY_TYPES, "Choose income or expense"),
+    account_id: id("Choose an account"),
+    category_id: id("Choose a category"),
+    amount_cents: positiveCents,
+    description: optionalText("Description", LIMITS.description),
+    merchant: optionalText("Merchant", LIMITS.merchant),
+    notes,
+    frequency: z.enum(FREQUENCIES, "Choose how often it repeats"),
+    start_date: dateString,
+    end_condition: z.enum(END_CONDITIONS, "Choose when it ends"),
+    end_date: dateString.nullable().optional(),
+    occurrence_limit: wholeNumber("Number of times", LIMITS.occurrences)
+      .nullable()
+      .optional(),
+    reminder_enabled: z.boolean(),
+    reminder_days_before: z.literal(REMINDER_DAYS, "Choose when to remind you"),
+  })
+  .strict()
+  .refine((data) => (data.end_condition === "end_date") === !!data.end_date, {
+    path: ["end_date"],
+    message: "Choose an end date",
+  })
+  .refine(
+    (data) =>
+      (data.end_condition === "occurrence_count") === !!data.occurrence_limit,
+    { path: ["occurrence_limit"], message: "Enter how many times it repeats" },
+  )
+  .refine((data) => !data.end_date || data.end_date >= data.start_date, {
+    path: ["end_date"],
+    message: "The end date can't be before the start date",
+  });
+
 // ------------------------------------------------------------- groceries
 
 export const storeBody = bodies(
@@ -319,10 +369,22 @@ export const priceBody = bodies(
 
 // -------------------------------------------------- settings and API tokens
 
+const isTimezone = (value) => {
+  try {
+    new Intl.DateTimeFormat("en-CA", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const settingsBody = bodies(
   {
     currency,
-    timezone: requiredText("Timezone", 100),
+    timezone: requiredText("Timezone", 100).refine(
+      isTimezone,
+      "Choose a timezone",
+    ),
     date_format: z.enum(DATE_FORMATS, "Choose a date format"),
     theme: z.enum(THEMES, "Choose a theme"),
     notify_recurring_reminders: z.boolean(),

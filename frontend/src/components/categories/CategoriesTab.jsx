@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useAuth } from "../providers/useAuth";
 import { Archive, ArrowDownLeft, ArrowUpRight, Plus, Tags } from "lucide-react";
 
 import { Button } from "../ui/button";
@@ -14,6 +13,7 @@ import { CountLabel } from "../common/PageToolbar";
 import { useNotifications } from "../providers/useNotifications";
 import { useAppData } from "../providers/useAppData";
 import { createApi } from "../../lib/api";
+import { confirmDeleteForever } from "../../lib/dialogs";
 import { removeById, replaceById } from "../../lib/collections";
 import {
   expenseCentsByCategory,
@@ -30,7 +30,7 @@ import {
 
 // The Categories section: one switch for Expenses / Income / Archived.
 export function CategoriesTab({ section, onSectionChange }) {
-  const api = createApi(useAuth());
+  const api = createApi();
   const { toast, confirm } = useNotifications();
   const {
     categories,
@@ -41,6 +41,7 @@ export function CategoriesTab({ section, onSectionChange }) {
     budgets,
     transactions,
     currency,
+    reload,
   } = useAppData();
 
   // "expense" | "income" | "archived"
@@ -136,6 +137,24 @@ export function CategoriesTab({ section, onSectionChange }) {
     }
   }
 
+  async function handleDeleteCategory(category) {
+    const confirmed = await confirmDeleteForever(confirm, {
+      name: category.category_name,
+      consequence:
+        "Its transactions stay but become uncategorized, and it is removed from every budget.",
+    });
+    if (!confirmed) return;
+
+    try {
+      await api.delete(`/categories/${category.category_id}/permanent`);
+      toast.success("Category deleted.");
+      // Transactions and budgets changed too.
+      reload();
+    } catch (err) {
+      toast.error(err.message || "Unable to delete category.");
+    }
+  }
+
   // Optimistic reorder of one sibling list (top-level categories when
   // parentId is null). Parents move with their sub-categories; the other
   // category type keeps its positions. Rolls back if saving fails.
@@ -224,6 +243,7 @@ export function CategoriesTab({ section, onSectionChange }) {
           noun="category"
           plural="categories"
           onRestore={handleRestoreCategory}
+          onDelete={handleDeleteCategory}
           items={archivedCategories.map((category) => ({
             id: category.category_id,
             title: category.category_name,
@@ -260,7 +280,9 @@ export function CategoriesTab({ section, onSectionChange }) {
               getId={(node) => node.category.category_id}
               disabled={savingOrder}
               onReorder={(from, to) => handleReorder(null, from, to)}
-              className="space-y-3"
+              layout="grid"
+              // Columns, so a short card leaves no gap beside a tall one.
+              className="gap-4 *:mb-4 *:break-inside-avoid xl:columns-2"
               renderItem={(node, sortable) => (
                 <CategoryBlock
                   node={node}

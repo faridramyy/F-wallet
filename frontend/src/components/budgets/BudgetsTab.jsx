@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useAuth } from "../providers/useAuth";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { Button } from "../ui/button";
@@ -13,15 +12,16 @@ import { useNotifications } from "../providers/useNotifications";
 import { useAppData } from "../providers/useAppData";
 import { createApi } from "../../lib/api";
 import { removeById, replaceById } from "../../lib/collections";
+import { userNow } from "../../lib/date-settings";
 import { describeRange } from "../../lib/date-ranges";
 
 // The Budgets section: a year stepper and the budgets touching that year.
 export function BudgetsTab({ section, onSectionChange }) {
-  const api = createApi(useAuth());
+  const api = createApi();
   const { toast, confirm } = useNotifications();
   const { budgets, setBudgets, categories } = useAppData();
 
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [year, setYear] = useState(String(userNow().getFullYear()));
   // null = closed, {} = creating, { budget } = editing
   const [budgetDialog, setBudgetDialog] = useState(null);
   const [allocationBudget, setAllocationBudget] = useState(null);

@@ -1,3 +1,5 @@
+import { inUserTimezone, writeDate } from "./date-settings";
+
 const LOCALE = "en-CA";
 
 // Intl formatters are expensive to build, so each one is created once and
@@ -17,18 +19,6 @@ function getCurrencyFormatter(currency) {
 
 const monthYearFormatter = new Intl.DateTimeFormat(LOCALE, {
   month: "long",
-  year: "numeric",
-});
-
-const longDateFormatter = new Intl.DateTimeFormat(LOCALE, {
-  month: "long",
-  day: "numeric",
-  year: "numeric",
-});
-
-const shortDateFormatter = new Intl.DateTimeFormat(LOCALE, {
-  month: "short",
-  day: "numeric",
   year: "numeric",
 });
 
@@ -92,11 +82,11 @@ export const formatMonthName = (year, month) =>
 export const formatMonthShort = (year, month) =>
   monthShortFormatter.format(firstOfMonth(year, month));
 
-// A Date as "Nov 3, 2026", or a range as "Nov 1–19, 2026".
-export const formatShortDate = (date) => shortDateFormatter.format(date);
+// A Date, or a range of them, in the date format chosen in Settings.
+export const formatShortDate = writeDate;
 
 export const formatShortDateRange = (from, to) =>
-  shortDateFormatter.formatRange(from, to);
+  `${writeDate(from)} – ${writeDate(to)}`;
 
 // A Date as "Monday, November 2, 2026" (e.g. for screen readers).
 export const formatFullDay = (date) => fullDayFormatter.format(date);
@@ -107,18 +97,18 @@ export const currencySymbol = (currency = "CAD") =>
     .formatToParts(0)
     .find((part) => part.type === "currency")?.value ?? "$";
 
-// A "YYYY-MM-DD" string from the API, shown as "November 22, 2026".
+// A "YYYY-MM-DD" string from the API, in the date format from Settings.
 // Built from its parts in LOCAL time: new Date("2026-11-22") would be parsed
 // as UTC midnight and show as Nov 21 for anyone west of UTC.
 export function formatDateKey(dateKey) {
   const [year, month, day] = dateKey.split("-").map(Number);
 
-  return longDateFormatter.format(new Date(year, month - 1, day));
+  return writeDate(new Date(year, month - 1, day));
 }
 
-// An ISO timestamp shown as "Nov 22, 2026".
+// The day of an ISO timestamp, in the timezone and format from Settings.
 export function formatTimestamp(value) {
-  return shortDateFormatter.format(new Date(value));
+  return writeDate(inUserTimezone(new Date(value)));
 }
 
 // Safe BigInt-based dollar string to cents integer.

@@ -5,6 +5,7 @@ import { InsightsCard } from "../components/dashboard/InsightsCard";
 import { TransactionCalendar } from "../components/dashboard/TransactionCalendar";
 import { AccountsOverview } from "../components/dashboard/AccountsOverview";
 import { BudgetOverview } from "../components/dashboard/BudgetOverview";
+import { UpcomingCard } from "../components/dashboard/UpcomingCard";
 import { RecentTransactions } from "../components/dashboard/RecentTransactions";
 import { CashFlowChart } from "../components/charts/CashFlowChart";
 import { SpendingPaceChart } from "../components/charts/SpendingPaceChart";
@@ -156,6 +157,8 @@ export function DashboardPage() {
         <AccountsOverview />
         <BudgetOverview year={current.year} month={current.month} />
       </section>
+
+      <UpcomingCard />
 
       <RecentTransactions />
     </div>

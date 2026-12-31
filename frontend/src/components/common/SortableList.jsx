@@ -38,7 +38,7 @@ function SortableItem({ id, disabled, item, renderItem }) {
     dragHandleRef: setActivatorNodeRef,
     dragHandleProps: { ...attributes, ...listeners },
     style: {
-      transform: CSS.Transform.toString(transform),
+      transform: CSS.Translate.toString(transform),
       transition,
       position: "relative",
       zIndex: isDragging ? 1 : undefined,

@@ -42,6 +42,20 @@ export const createTransactionSchema = z.object({
   params: z.object({}),
 });
 
+// Values come from Shortcuts variables, so anything readable is accepted and
+// fields it doesn't know are ignored.
+export const applePaySchema = z.object({
+  body: z.object({
+    amount: z.union([z.string(), z.number()], "The amount is missing."),
+    merchant: z.coerce.string().trim().optional(),
+    card: z.coerce.string().trim().optional(),
+    // Used when the card can't be matched to an account.
+    account_id: z.string().uuid("The account ID is not valid.").optional(),
+    // Used when this merchant has no earlier transaction to copy.
+    category_id: z.string().uuid("The category ID is not valid.").optional(),
+  }),
+});
+
 export const updateTransactionSchema = z.object({
   body: transactionBody.update,
   query: z.object({}),

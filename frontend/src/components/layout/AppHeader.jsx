@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 
 import { Button } from "../ui/button";
+import { NotificationBell } from "./NotificationBell";
 
 export function AppHeader({ title, onAddTransaction }) {
   return (
@@ -16,15 +17,18 @@ export function AppHeader({ title, onAddTransaction }) {
           </h1>
         </div>
 
-        <Button
-          size="lg"
-          onClick={onAddTransaction}
-          className="h-10 px-3 sm:px-5"
-        >
-          <Plus />
-          <span className="hidden sm:inline">Add new Transaction</span>
-          <span className="sm:hidden">Add</span>
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
+          <Button
+            size="lg"
+            onClick={onAddTransaction}
+            className="h-10 px-3 sm:px-5"
+          >
+            <Plus />
+            <span className="hidden sm:inline">Add new Transaction</span>
+            <span className="sm:hidden">Add</span>
+          </Button>
+        </div>
       </div>
     </header>
   );

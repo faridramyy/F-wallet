@@ -3,8 +3,10 @@ import { useState } from "react";
 import { FormDialog } from "../common/FormDialog";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
+import { Switch } from "../ui/switch";
 import { useNotifications } from "../providers/useNotifications";
 import { closeWithConfirm, hasChanges } from "../../lib/dialogs";
+import { endOfMonths } from "../../lib/budget-period";
 import { DATE_PRESETS } from "../../lib/date-ranges";
 import { LIMITS, budgetBody, firstError } from "../../lib/validation";
 
@@ -15,6 +17,7 @@ function getInitialForm(budget) {
     start_date: budget?.start_date ?? from,
     end_date: budget?.end_date ?? to,
     name: budget?.name ?? "",
+    resets_monthly: budget?.resets_monthly ?? false,
   };
 }
 
@@ -35,6 +38,19 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
     },
   });
 
+  // One month has nothing to reset, so turning it on then makes it a year.
+  function changeReset(resets) {
+    setForm((current) => ({
+      ...current,
+      resets_monthly: resets,
+      ...(resets &&
+        current.start_date &&
+        current.end_date <= endOfMonths(current.start_date, 1) && {
+          end_date: endOfMonths(current.start_date, 12),
+        }),
+    }));
+  }
+
   function handleClose() {
     if (saving) return;
 
@@ -53,6 +69,7 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
       start_date: form.start_date,
       end_date: form.end_date,
       name: form.name.trim() || null,
+      resets_monthly: form.resets_monthly,
     };
 
     const problem = firstError(budgetBody.create, body);
@@ -93,6 +110,23 @@ function BudgetDialogContent({ budget, onClose, onSave }) {
             required
           />
         </Field>
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p id="budget_resets_label" className="text-sm font-medium">
+            Reset every month
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Limits start again each month, on the start date's day, until the
+            end date.
+          </p>
+        </div>
+        <Switch
+          checked={form.resets_monthly}
+          onCheckedChange={changeReset}
+          aria-labelledby="budget_resets_label"
+        />
       </div>
 
       <Field label="Budget name (optional)" htmlFor="budget_name">

@@ -11,6 +11,7 @@ import {
   updateAccount,
   archiveAccount,
   restoreAccount,
+  deleteAccountForever,
   reorderAccounts,
 } from "./accounts.controller.js";
 
@@ -34,6 +35,12 @@ router.patch("/order", validate(reorderAccountsSchema), reorderAccounts);
 router.get("/:accountId", validate(accountIdSchema), getAccount);
 
 router.post("/:accountId/restore", validate(accountIdSchema), restoreAccount);
+
+router.delete(
+  "/:accountId/permanent",
+  validate(accountIdSchema),
+  deleteAccountForever,
+);
 
 router.patch("/:accountId", validate(updateAccountSchema), updateAccount);
 router.delete("/:accountId", validate(accountIdSchema), archiveAccount);

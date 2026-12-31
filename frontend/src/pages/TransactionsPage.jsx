@@ -1,9 +1,16 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+
+import { FileText, List, Repeat, Trash2 } from "lucide-react";
 
 import { Button } from "../components/ui/button";
 import { SectionCard } from "../components/common/SectionCard";
 import { TransactionFilters } from "../components/transactions/TransactionFilters";
 import { TransactionList } from "../components/transactions/TransactionList";
+import { DeletedTab } from "../components/transactions/DeletedTab";
+import { RecurringTab } from "../components/transactions/RecurringTab";
+import { ReportsTab } from "../components/transactions/ReportsTab";
+import { TabBar } from "../components/ui/tab-bar";
 import { RefundDialog } from "../components/transactions/RefundDialog";
 import { useNotifications } from "../components/providers/useNotifications";
 import { useAppData } from "../components/providers/useAppData";
@@ -14,7 +21,35 @@ import {
   hasActiveFilters,
 } from "../lib/transaction-filters";
 
+const TABS = [
+  { value: "history", label: "History", icon: List },
+  { value: "recurring", label: "Recurring", icon: Repeat },
+  { value: "reports", label: "Reports", icon: FileText },
+  { value: "deleted", label: "Deleted", icon: Trash2 },
+];
+
 export function TransactionsPage({ onEdit }) {
+  const [tab, setTab] = useState("history");
+
+  return (
+    <div className="space-y-6">
+      <TabBar
+        variant="segmented"
+        aria-label="Transactions view"
+        value={tab}
+        onValueChange={setTab}
+        items={TABS}
+      />
+
+      {tab === "history" && <History onEdit={onEdit} />}
+      {tab === "recurring" && <RecurringTab />}
+      {tab === "reports" && <ReportsTab />}
+      {tab === "deleted" && <DeletedTab />}
+    </div>
+  );
+}
+
+function History({ onEdit }) {
   const { toast, confirm } = useNotifications();
   const {
     transactions,
@@ -51,9 +86,21 @@ export function TransactionsPage({ onEdit }) {
       ? updateRefund(refundDialog.refund.transaction_id, body)
       : createRefund(refundDialog.expense.transaction_id, body);
 
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  // ?account=<id> (from an account card) opens the list filtered to it. The
+  // address is cleared once the filters change, so a reload keeps the change.
+  const [params, setParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => {
+    const accountId = params.get("account");
+    const exists = accounts.some((a) => a.account_id === accountId);
+    return exists ? { ...EMPTY_FILTERS, accountId } : EMPTY_FILTERS;
+  });
 
-  // Filters run over the loaded history (the last 17 months at sign-in,
+  function handleFiltersChange(next) {
+    setFilters(next);
+    if (params.has("account")) setParams({}, { replace: true });
+  }
+
+  // Filters run over the loaded history (the last 17 months at startup,
   // plus anything paged in with "Load more").
   const filtered = filterTransactions(transactions, filters, categories);
   const isFiltering = hasActiveFilters(filters);
@@ -66,7 +113,7 @@ export function TransactionsPage({ onEdit }) {
   async function handleDelete(transaction) {
     const confirmed = await confirm({
       title: "Delete transaction?",
-      description: `Are you sure you want to delete "${getTransactionTitle(transaction)}"? It will no longer appear in your transactions.`,
+      description: `Are you sure you want to delete "${getTransactionTitle(transaction)}"? You can restore it from the Deleted tab.`,
       confirmText: "Delete transaction",
       variant: "destructive",
     });
@@ -93,7 +140,7 @@ export function TransactionsPage({ onEdit }) {
     <div className="space-y-6">
       <TransactionFilters
         filters={filters}
-        onChange={setFilters}
+        onChange={handleFiltersChange}
         accounts={accounts}
         categories={categories}
       />

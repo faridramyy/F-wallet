@@ -4,11 +4,9 @@
 //   npm run migrate -- --baseline <last_file.sql>    record files up to and
 //       including this one as applied, without running them
 //
-// Aurora DSQL allows one DDL statement per transaction, so a file can't be
-// rolled back as a whole. Progress is saved after every statement instead, and
-// a failed file continues from the statement that failed.
+// Progress is saved after every statement, so a failed file continues from the
+// statement that failed.
 import { readdir, readFile } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { closePool, query } from "./db.js";
 
@@ -23,25 +21,6 @@ export const splitStatements = (sql) =>
   )
     .map((statement) => statement.trim())
     .filter(Boolean);
-
-// CREATE INDEX ASYNC returns before the index is built, and the build can fail.
-const waitForJob = async (runQuery, jobId) => {
-  for (;;) {
-    const { rows } = await runQuery(
-      "SELECT status, details FROM sys.jobs WHERE job_id = $1",
-      [jobId],
-    );
-    const status = rows[0]?.status;
-
-    if (status === "completed") return;
-    if (status !== "submitted" && status !== "processing") {
-      throw new Error(
-        `Index job ${jobId} ${status ?? "not found"}: ${rows[0]?.details ?? "no details"}. Drop the invalid index before migrating again.`,
-      );
-    }
-    await sleep(1000);
-  }
-};
 
 const listMigrations = async (directory) =>
   (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
@@ -122,9 +101,7 @@ export const migrate = async ({
 
     for (let i = record?.statements_done ?? 0; i < statements.length; i++) {
       try {
-        const result = await runQuery(statements[i]);
-        const jobId = result.rows?.[0]?.job_id;
-        if (jobId) await waitForJob(runQuery, jobId);
+        await runQuery(statements[i]);
       } catch (error) {
         throw new Error(
           `${name}, statement ${i + 1} of ${statements.length}: ${error.message}`,

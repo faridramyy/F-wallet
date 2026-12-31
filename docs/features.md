@@ -1,0 +1,73 @@
+# Features
+
+## Dashboard
+
+One month at a time; the arrows go to other months. It shows totals, cash flow,
+spending pace, spending by category, accounts, the budget, what is coming up
+and recent transactions.
+
+The **calendar** shows each day's transactions. Recurring ones have a repeat
+icon, and are faded while they are still to come. They are only shown there,
+and do not count in any total before their date. Press a day to see all of it.
+Paused rules, and rules on an archived account or category, are not shown.
+
+## Transactions
+
+- **History**: search and filter by account, category, type and dates.
+- **Recurring**: transactions that repeat, from daily to yearly, until a date, a
+  number of times, or forever. They are created some days ahead (Settings) and
+  added to the account on their date. If the app was closed on that date, they
+  are added when it opens. A rule can be paused, and one coming
+  transaction skipped. The form shows the next dates before you save.
+- **Reports**: one for every finished month, worked out when you open it.
+- **Deleted**: put a transaction back, or delete it for good.
+
+An expense can be refunded, in parts too, up to its amount. A refund lowers
+spending; it is not income. A transfer moves money between two accounts, and is
+neither income nor spending.
+
+## Accounts
+
+Checking, savings, credit card and cash. Press a card to see that account's
+transactions. Drag the handle to change the order.
+
+A credit card shows what you owe and how much of its limit is used. Net money
+is what all accounts hold minus card debt. An account can be left out of it in
+its form.
+
+Archiving hides an account and keeps its history. Deleting it for good also
+deletes its transactions, transfers and refunds, which changes the balance of
+the other accounts involved.
+
+## Categories & Budgets
+
+The card at the top is the current budget: what is left, or how far over it is.
+Without a budget for today it shows this month's spending.
+
+Below it, each category shows its spending and limit. A parent category counts
+its sub-categories too. The bar is green, then amber from 80% of the limit.
+When it is over, the bright red part is what went over the limit. The "…" menu
+edits or archives a category.
+
+A budget has a start and an end date, and budgets may not overlap. With
+"reset every month", its limits apply to each month from the start date instead
+of the whole period. What is left does not carry over to the next month.
+
+## Groceries
+
+Record what a product costs in each store. Prices are compared per kilogram,
+litre or item, so different package sizes can be compared.
+
+## Settings
+
+Currency, timezone, date format, theme, which notifications to get, how many
+days ahead recurring transactions are created, API tokens and the activity log.
+
+The activity log says what was changed and when. It never holds amounts or
+notes, and can be cleared.
+
+## Notifications
+
+The bell shows recurring payments coming up, categories at 80% of their budget
+or more, Apple Pay payments that could not be recorded, and finished monthly
+reports.

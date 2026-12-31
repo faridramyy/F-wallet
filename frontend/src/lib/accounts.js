@@ -1,3 +1,5 @@
+import { addDays, toDateKey } from "./date-ranges";
+import { userNow } from "./date-settings";
 import { CreditCard, Landmark, PiggyBank, Wallet } from "lucide-react";
 
 export const ACCOUNT_TYPES = [
@@ -79,6 +81,20 @@ export function getAccountBalance(account) {
     netCents: balance,
     owedCents: 0,
   };
+}
+
+// The next date ("YYYY-MM-DD") falling on a day of the month, today included.
+// Day 31 means the last day in shorter months.
+export function nextDayOfMonth(day, today = userNow()) {
+  const start = addDays(today, 0);
+  const inMonth = (offset) => {
+    const year = today.getFullYear();
+    const month = today.getMonth() + offset;
+    const last = new Date(year, month + 1, 0).getDate();
+    return new Date(year, month, Math.min(day, last));
+  };
+
+  return toDateKey(inMonth(0) >= start ? inMonth(0) : inMonth(1));
 }
 
 // Totals across accounts, in cents:

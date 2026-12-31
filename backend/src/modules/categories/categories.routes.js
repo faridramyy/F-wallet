@@ -11,6 +11,7 @@ import {
   updateCategory,
   archiveCategory,
   restoreCategory,
+  deleteCategoryForever,
   reorderCategories,
 } from "./categories.controller.js";
 
@@ -38,6 +39,12 @@ router.post(
   "/:categoryId/restore",
   validate(categoryIdSchema),
   restoreCategory,
+);
+
+router.delete(
+  "/:categoryId/permanent",
+  validate(categoryIdSchema),
+  deleteCategoryForever,
 );
 
 router.patch("/:categoryId", validate(updateCategorySchema), updateCategory);

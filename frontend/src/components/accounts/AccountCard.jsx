@@ -1,10 +1,15 @@
 import { Archive, GripVertical, Pencil } from "lucide-react";
+import { Link } from "react-router-dom";
 import { cn } from "cn";
 
 import { IconButton } from "../ui/icon-button";
 import { UsageBar } from "../ui/usage-bar";
-import { formatCurrency } from "../../lib/formatters";
-import { getAccountBalance, getAccountType } from "../../lib/accounts";
+import { formatCurrency, formatDateKey } from "../../lib/formatters";
+import {
+  getAccountBalance,
+  getAccountType,
+  nextDayOfMonth,
+} from "../../lib/accounts";
 
 export function AccountCard({
   account,
@@ -35,12 +40,19 @@ export function AccountCard({
     ? `Owed${hasLimit ? ` · limit ${formatCurrency(creditLimit, account.currency)}` : ""}`
     : "Current balance";
 
+  const cardDates = [
+    account.payment_due_day &&
+      `Due ${formatDateKey(nextDayOfMonth(account.payment_due_day))}`,
+    account.statement_closing_day &&
+      `Closes ${formatDateKey(nextDayOfMonth(account.statement_closing_day))}`,
+  ].filter(Boolean);
+
   return (
     <div
       ref={containerRef}
       style={style}
       className={cn(
-        "group flex flex-col justify-between rounded-xl border border-border bg-card p-3 text-card-foreground transition-colors sm:p-4",
+        "group relative flex flex-col justify-between rounded-xl border border-border bg-card p-3 text-card-foreground transition-colors sm:p-4",
         isDragging ? "opacity-50 shadow-lg" : "hover:bg-muted/40",
       )}
     >
@@ -50,10 +62,10 @@ export function AccountCard({
           {...dragHandleProps}
           icon={GripVertical}
           label={`Reorder ${account.account_name}`}
-          className="cursor-grab touch-none active:cursor-grabbing"
+          className="relative z-10 cursor-grab touch-none active:cursor-grabbing"
         />
 
-        <div className="flex items-center">
+        <div className="relative z-10 flex items-center">
           <IconButton
             icon={Pencil}
             label={`Edit ${account.account_name}`}
@@ -78,7 +90,14 @@ export function AccountCard({
       </div>
 
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{account.account_name}</p>
+        {/* The link covers the whole card, under the buttons. */}
+        <Link
+          to={`/transactions?account=${account.account_id}`}
+          title={`Show ${account.account_name} transactions`}
+          className="block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+        >
+          {account.account_name}
+        </Link>
         <p className="truncate text-xs text-muted-foreground">{details}</p>
 
         <p
@@ -103,6 +122,12 @@ export function AccountCard({
         <p className="hidden truncate text-2xs text-muted-foreground sm:block">
           {caption}
         </p>
+
+        {cardDates.map((text) => (
+          <p key={text} className="truncate text-2xs text-muted-foreground">
+            {text}
+          </p>
+        ))}
       </div>
     </div>
   );

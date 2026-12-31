@@ -1,3 +1,4 @@
+import { userNow } from "./date-settings";
 import { formatShortDate, formatShortDateRange } from "./formatters";
 
 // Date helpers for "YYYY-MM-DD" keys (local time, never UTC) and the
@@ -8,15 +9,15 @@ const pad = (value) => String(value).padStart(2, "0");
 export const toDateKey = (date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-// Today as "YYYY-MM-DD", in local time.
-export const todayKey = () => toDateKey(new Date());
+// Today as "YYYY-MM-DD", in the timezone from Settings.
+export const todayKey = () => toDateKey(userNow());
 
 export function fromDateKey(key) {
   const [year, month, day] = key.split("-").map(Number);
   return new Date(year, month - 1, day);
 }
 
-const addDays = (date, days) =>
+export const addDays = (date, days) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
 // Quick ranges, relative to today. `range()` returns { from, to }.
@@ -64,7 +65,7 @@ export const DATE_PRESETS = [
 ].map((preset) => ({
   ...preset,
   // As "YYYY-MM-DD" keys, for comparing with a filter value.
-  keys: (today = new Date()) => {
+  keys: (today = userNow()) => {
     const { from, to } = preset.range(today);
     return { from: toDateKey(from), to: toDateKey(to) };
   },
@@ -77,7 +78,7 @@ export const matchingPreset = (value) =>
     return keys.from === value.from && keys.to === value.to;
   });
 
-// "Nov 1 – 19, 2026", "Nov 3, 2026", "From Nov 1, 2026", or "Any date".
+// "2026-11-01 – 2026-11-19", "2026-11-03", "From 2026-11-01" or "Any date".
 export function describeRange({ from, to }) {
   if (!from && !to) return "Any date";
   if (from && !to) return `From ${formatShortDate(fromDateKey(from))}`;

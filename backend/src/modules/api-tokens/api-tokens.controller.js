@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { query } from "../../database/db.js";
+import { query, transaction } from "../../database/db.js";
 import { createError } from "../../utils/http-error.js";
 import { upsertUser } from "../users/users.service.js";
 import {
@@ -103,6 +103,43 @@ export const createApiToken = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+// DELETE /api/v1/api-tokens/:apiTokenId/permanent
+// Only a token that no longer works. Its transactions stay.
+export const deleteApiTokenForever = async (req, res) => {
+  const ids = [req.validated.params.apiTokenId, req.user.sub];
+
+  await transaction(async (client) => {
+    const found = await client.query(
+      `
+        SELECT 1
+        FROM f_wallet.api_tokens
+        WHERE api_token_id = $1
+          AND user_id = $2
+          AND (status = 'revoked' OR expires_at <= now())
+      `,
+      ids,
+    );
+
+    if (found.rowCount === 0) {
+      throw createError("Revoke the token before deleting it.", 409);
+    }
+
+    await client.query(
+      `
+        DELETE FROM f_wallet.api_idempotency_keys
+        WHERE api_token_id = $1 AND user_id = $2
+      `,
+      ids,
+    );
+    await client.query(
+      `DELETE FROM f_wallet.api_tokens WHERE api_token_id = $1 AND user_id = $2`,
+      ids,
+    );
+  });
+
+  res.json({ success: true, data: {} });
 };
 
 // DELETE /api/v1/api-tokens/:apiTokenId

@@ -1,5 +1,3 @@
-import { CognitoJwtVerifier } from "aws-jwt-verify";
-import { JwtExpiredError } from "aws-jwt-verify/error";
 import env from "../config/env.js";
 import { createError } from "../utils/http-error.js";
 import {
@@ -8,105 +6,28 @@ import {
   touchToken,
 } from "../modules/api-tokens/api-tokens.service.js";
 
-// Two ways to authenticate:
+// The app runs on its owner's computer without a sign-in, so every request is
+// that user (config/env.js). app.js refuses requests from other websites.
 //
-// 1. requireAuth (every protected route): a Cognito sign-in.
-// 2. allowApiToken (only on POST /transactions): a Cognito sign-in OR a
-//    personal API token ("Authorization: Bearer fw_..."), for scripts such
-//    as an iPhone Shortcut. A token can add transactions and nothing else.
-//
-// Either way req.user is { sub, email, ... }; token requests also carry
+// allowApiToken (only on POST /transactions) also takes a personal API token
+// ("Authorization: Bearer fw_..."), for scripts. Those requests carry
 // req.user.apiTokenId.
-//
-// Every Cognito request carries two Cognito tokens from the same sign-in:
-//
-//   Authorization: Bearer <access token>  -> proves the caller may use the API
-//   X-ID-Token:    <id token>             -> carries the verified email
-//
-// Cognito access tokens have no email claim, which is why the ID token is
-// sent as well. Both are verified locally against the pool's public keys
-// (JWKS); no request to Cognito is made per API call.
-
-const { userPoolId, clientId } = env.cognito;
-
-const accessVerifier = CognitoJwtVerifier.create({
-  userPoolId,
-  clientId,
-  tokenUse: "access",
-});
-
-const idVerifier = CognitoJwtVerifier.create({
-  userPoolId,
-  clientId,
-  tokenUse: "id",
-});
-
-// Downloads the pool's signing keys once at startup so the first request
-// doesn't wait for them, and so a wrong pool ID shows up in the logs early.
-export const warmUpAuth = () => accessVerifier.hydrate();
 
 const bearerToken = (req) =>
   /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
 
-const requireAuth = async (req, res, next) => {
-  const accessToken = bearerToken(req);
-  const idToken = req.headers["x-id-token"];
-
-  if (!accessToken || typeof idToken !== "string" || !idToken) {
-    return next(createError("Sign in to continue.", 401, "auth_required"));
-  }
-
-  let access;
-  let identity;
-
-  try {
-    [access, identity] = await Promise.all([
-      accessVerifier.verify(accessToken),
-      idVerifier.verify(idToken),
-    ]);
-  } catch (error) {
-    // "token_expired" tells the client to refresh its tokens and retry.
-    if (error instanceof JwtExpiredError) {
-      return next(
-        createError("Your session has expired.", 401, "token_expired"),
-      );
-    }
-
-    return next(createError("Invalid sign-in token.", 401, "token_invalid"));
-  }
-
-  if (identity.sub !== access.sub) {
+const requireAuth = (req, res, next) => {
+  if (bearerToken(req)?.startsWith(TOKEN_PREFIX)) {
     return next(
-      createError("Sign-in tokens do not match.", 401, "token_mismatch"),
+      createError("API tokens can't be used here.", 401, "token_invalid"),
     );
   }
 
-  const email =
-    typeof identity.email === "string"
-      ? identity.email.trim().toLowerCase()
-      : "";
-
-  if (!email || identity.email_verified !== true) {
-    return next(
-      createError(
-        "A verified email address is required.",
-        403,
-        "email_unverified",
-      ),
-    );
-  }
-
-  req.user = {
-    sub: access.sub,
-    username: access.username,
-    email,
-    scopes: access.scope ? access.scope.split(" ") : [],
-  };
-
+  req.user = { ...env.user };
   next();
 };
 
-// Accepts a personal API token as well as a Cognito sign-in.
+// Checks the personal API token when there is one.
 export const allowApiToken = async (req, res, next) => {
   const token = bearerToken(req);
 
@@ -134,7 +55,6 @@ export const allowApiToken = async (req, res, next) => {
     req.user = {
       sub: found.user_id,
       email: found.email,
-      scopes: [],
       apiTokenId: found.api_token_id,
     };
 

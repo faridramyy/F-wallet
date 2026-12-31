@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "../components/providers/useAuth";
-import { LogOut } from "lucide-react";
 import { cn } from "cn";
 
-import { Avatar } from "../components/ui/avatar";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
@@ -13,12 +10,12 @@ import {
   SettingsGroup,
 } from "../components/settings/SettingsGroup";
 import { ThemePicker } from "../components/settings/ThemePicker";
+import { ActivityLog } from "../components/settings/ActivityLog";
 import { ApiTokensSection } from "../components/settings/ApiTokens";
 import { useNotifications } from "../components/providers/useNotifications";
 import { createApi } from "../lib/api";
 import { hasChanges } from "../lib/dialogs";
 import { CURRENCY_OPTIONS } from "../lib/options";
-import { getDisplayName } from "../lib/user";
 import {
   DATE_FORMATS,
   LIMITS,
@@ -35,7 +32,7 @@ const NOTIFICATIONS = [
   {
     key: "notify_budget_thresholds",
     title: "Budget alerts",
-    description: "When your spending gets close to a budget limit.",
+    description: "When you have used 80% of a budget limit.",
   },
   {
     key: "notify_apple_pay_failures",
@@ -45,12 +42,13 @@ const NOTIFICATIONS = [
   {
     key: "notify_unknown_cards",
     title: "Unknown cards",
-    description: "When a card F-Wallet does not recognize is used.",
+    description:
+      "When a payment uses a card that matches none of your accounts.",
   },
   {
     key: "notify_unmatched_accounts",
     title: "Unmatched accounts",
-    description: "When a transaction cannot be matched to an account.",
+    description: "When a payment is not recorded because no account fits.",
   },
   {
     key: "notify_monthly_reports",
@@ -80,56 +78,12 @@ const READ_ONLY_FIELDS = new Set(["created_at", "updated_at"]);
 
 const SELECT_WIDTH = "w-full sm:w-64";
 
-// Who is signed in, with the sign-out button.
-function ProfileCard() {
-  const auth = useAuth();
-  const { toast } = useNotifications();
-  const [signingOut, setSigningOut] = useState(false);
-
-  const profile = auth.user?.profile;
-  const name = getDisplayName(profile);
-
-  async function handleSignOut() {
-    setSigningOut(true);
-
-    try {
-      await auth.removeUser();
-    } catch {
-      toast.error("Sign-out failed. Please try again.");
-      setSigningOut(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground sm:flex-row sm:items-center">
-      <Avatar name={name} className="size-12 text-base" />
-
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{profile?.email ?? name}</p>
-        <p className="text-xs text-muted-foreground">
-          Signed in with AWS Cognito
-        </p>
-      </div>
-
-      <Button
-        variant="destructive"
-        onClick={handleSignOut}
-        disabled={signingOut}
-      >
-        <LogOut />
-        {signingOut ? "Signing out..." : "Sign out"}
-      </Button>
-    </div>
-  );
-}
-
 export function SettingsPage({
   settings: savedSettings,
   onSaved,
   onThemePreview,
   onRetry,
 }) {
-  const auth = useAuth();
   const { toast } = useNotifications();
 
   // Editable draft. The saved settings live in AppDataProvider.
@@ -168,7 +122,7 @@ export function SettingsPage({
     setSaving(true);
 
     try {
-      const { data } = await createApi(auth).patch("/settings", updates);
+      const { data } = await createApi().patch("/settings", updates);
 
       setSettings(data.settings);
       onSaved(data.settings);
@@ -194,8 +148,6 @@ export function SettingsPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <ProfileCard />
-
       <SettingsGroup title="General" description="Money and dates.">
         <SettingRow
           label="Currency"
@@ -249,7 +201,7 @@ export function SettingsPage({
 
       <SettingsGroup
         title="Notifications"
-        description="Choose what F-Wallet tells you about."
+        description="Shown under the bell at the top of the app."
       >
         {NOTIFICATIONS.map((item) => (
           <SettingRow
@@ -302,6 +254,8 @@ export function SettingsPage({
       </SettingsGroup>
 
       <ApiTokensSection />
+
+      <ActivityLog />
 
       {/* Appears only with unsaved changes; stays above the phone nav bar. */}
       <div

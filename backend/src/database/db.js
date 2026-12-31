@@ -1,12 +1,7 @@
-import { fromEnv, fromNodeProviderChain } from "@aws-sdk/credential-providers";
-import { AuroraDSQLPool } from "@aws/aurora-dsql-node-postgres-connector";
+import pg from "pg";
 import env from "../config/env.js";
 
 const { database: config } = env;
-
-// Aurora DSQL hostnames look like: <cluster-id>.dsql.<region>.on.aws
-const parseRegionFromHost = (host) =>
-  host?.match(/\.dsql\.([a-z0-9-]+)\.on\.aws$/)?.[1];
 
 const assertConfig = () => {
   const missing = ["host", "user", "database"].filter((key) => !config[key]);
@@ -18,35 +13,22 @@ const assertConfig = () => {
   }
 };
 
-// Prefer explicit static keys from .env; otherwise fall back to the standard
-// AWS chain (env, SSO, shared profile, instance/container role).
-const credentialsProvider = () =>
-  process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
-    ? fromEnv()
-    : fromNodeProviderChain();
-
 const createPool = () => {
   assertConfig();
 
-  const pool = new AuroraDSQLPool({
+  const newPool = new pg.Pool({
     host: config.host,
     port: config.port,
     user: config.user,
     database: config.database,
-    region: parseRegionFromHost(config.host),
-    customCredentialsProvider: credentialsProvider(),
     max: config.maxConnections,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
-    maxLifetimeSeconds: 50 * 60,
-    retry: { maxRetries: 3 },
   });
 
-  pool.on("error", (error) => {
+  newPool.on("error", (error) => {
     console.error("[db] Idle client error:", error.message);
   });
 
-  return pool;
+  return newPool;
 };
 
 let pool;
@@ -58,7 +40,21 @@ const getPool = () => {
 
 export const query = (text, params = []) => getPool().query(text, params);
 
-export const transaction = (callback) => getPool().transaction(callback);
+export const transaction = async (callback) => {
+  const client = await getPool().connect();
+
+  try {
+    await client.query("BEGIN");
+    const result = await callback(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
 
 export const checkConnection = async () => {
   const startedAt = Date.now();

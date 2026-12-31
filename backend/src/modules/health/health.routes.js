@@ -10,7 +10,7 @@ const router = Router();
 
 router.get("/", getHealth);
 router.get("/db", getDatabaseHealth);
-// Checks that the caller's Cognito tokens are accepted.
+// Shows which user requests are made as.
 router.get("/auth", requireAuth, getAuthHealth);
 
 export default router;

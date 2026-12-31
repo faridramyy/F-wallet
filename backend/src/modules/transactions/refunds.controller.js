@@ -33,7 +33,7 @@ const findRefundableExpense = async (run, userId, expenseId) => {
   return expense;
 };
 
-const assertWithinRefundable = (amountCents, refundableCents) => {
+export const assertWithinRefundable = (amountCents, refundableCents) => {
   if (amountCents > refundableCents) {
     throw createError(
       refundableCents > 0
@@ -184,7 +184,7 @@ export const updateRefund = async (req, res, next) => {
             updated_at = DEFAULT
           WHERE transaction_id = $1
             AND user_id = $2
-            AND status <> 'deleted'
+            AND status = 'posted'
         `,
         [
           refundId,

@@ -20,6 +20,7 @@ import {
   toDateKey,
   todayKey,
 } from "../../lib/date-ranges";
+import { userNow } from "../../lib/date-settings";
 import { formatFullDay, formatMonthYear } from "../../lib/formatters";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -28,7 +29,7 @@ const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 // while choosing the end, hovering previews the range.
 function Calendar({ value, onSelect }) {
   const today = todayKey();
-  const initial = value.from ? fromDateKey(value.from) : new Date();
+  const initial = value.from ? fromDateKey(value.from) : userNow();
 
   const [shown, setShown] = useState({
     year: initial.getFullYear(),

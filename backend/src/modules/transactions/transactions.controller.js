@@ -6,7 +6,7 @@ import { pickUpdate } from "../../utils/patch.js";
 // `::text` makes Postgres send dates as "2026-11-22". Without it the pg driver
 // turns a DATE into a JavaScript Date, and JSON.stringify then shifts it by the
 // server's timezone offset (a classic off-by-one-day bug).
-const transactionColumns = `
+export const transactionColumns = `
   t.transaction_id,
   t.category_id,
   c.category_name,
@@ -21,6 +21,7 @@ const transactionColumns = `
   t.notes,
   t.original_transaction_id,
   t.transfer_group_id,
+  t.recurring_rule_id,
   (
     SELECT COALESCE(o.description, o.merchant)
     FROM f_wallet.transactions AS o
@@ -96,7 +97,7 @@ export const assertAccountUsable = async (run, userId, accountId) => {
   }
 };
 
-const assertCategoryUsable = async (run, userId, categoryId, type) => {
+export const assertCategoryUsable = async (run, userId, categoryId, type) => {
   const result = await run(
     `
       SELECT category_type, is_archived
@@ -128,7 +129,7 @@ const assertCategoryUsable = async (run, userId, categoryId, type) => {
 // Adds `entries`, `account_id` and `account_name` to each transaction row and
 // converts bigint (which pg returns as a string) to a normal number.
 // For a transfer, account_* is the source and to_account_* the destination.
-const withEntries = async (run, userId, rows) => {
+export const withEntries = async (run, userId, rows) => {
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.transaction_id);
@@ -192,7 +193,7 @@ export const findTransaction = async (run, userId, transactionId) => {
        AND c.user_id = t.user_id
       WHERE t.transaction_id = $1
         AND t.user_id = $2
-        AND t.status <> 'deleted'
+        AND t.status = 'posted'
     `,
     [transactionId, userId],
   );
@@ -208,7 +209,7 @@ export const getTransactions = async (req, res, next) => {
     const filters = req.validated.query;
     const userId = req.user.sub;
 
-    const conditions = ["t.user_id = $1", "t.status <> 'deleted'"];
+    const conditions = ["t.user_id = $1", "t.status = 'posted'"];
     const params = [userId];
 
     const addCondition = (sql, value) => {
@@ -305,74 +306,81 @@ export const getTransaction = async (req, res, next) => {
   }
 };
 
+// Saves an income or expense and returns it.
+//   source: "manual", or "iphone_shortcut" when added with an API token
+export const insertTransaction = async (userId, data, source) => {
+  const transactionId = randomUUID();
+
+  // Two inserts that must succeed or fail together, so they share one
+  // database transaction.
+  return transaction(async (client) => {
+    const run = (text, params) => client.query(text, params);
+
+    await assertAccountUsable(run, userId, data.account_id);
+
+    if (data.category_id) {
+      await assertCategoryUsable(
+        run,
+        userId,
+        data.category_id,
+        data.transaction_type,
+      );
+    }
+
+    await run(
+      `
+        INSERT INTO f_wallet.transactions (
+          transaction_id,
+          user_id,
+          category_id,
+          transaction_type,
+          status,
+          amount_cents,
+          transaction_date,
+          effective_date,
+          description,
+          merchant,
+          source,
+          notes
+        )
+        VALUES (
+          $1, $2, $3, $4, 'posted', $5, $6::date, $6::date,
+          $7, $8, $10, $9
+        )
+      `,
+      [
+        transactionId,
+        userId,
+        data.category_id ?? null,
+        data.transaction_type,
+        data.amount_cents,
+        data.transaction_date,
+        data.description ?? null,
+        data.merchant ?? null,
+        data.notes ?? null,
+        source,
+      ],
+    );
+
+    await insertEntry(run, userId, {
+      transactionId,
+      accountId: data.account_id,
+      role: data.transaction_type,
+      amountCents: signedAmount(data.transaction_type, data.amount_cents),
+    });
+
+    return findTransaction(run, userId, transactionId);
+  });
+};
+
 // POST /api/v1/transactions
 export const createTransaction = async (req, res, next) => {
   try {
-    const data = req.validated.body;
-    const userId = req.user.sub;
-    const transactionId = randomUUID();
-
-    // Two inserts that must succeed or fail together, so they share one
-    // database transaction.
-    const created = await transaction(async (client) => {
-      const run = (text, params) => client.query(text, params);
-
-      await assertAccountUsable(run, userId, data.account_id);
-
-      if (data.category_id) {
-        await assertCategoryUsable(
-          run,
-          userId,
-          data.category_id,
-          data.transaction_type,
-        );
-      }
-
-      await run(
-        `
-          INSERT INTO f_wallet.transactions (
-            transaction_id,
-            user_id,
-            category_id,
-            transaction_type,
-            status,
-            amount_cents,
-            transaction_date,
-            effective_date,
-            description,
-            merchant,
-            source,
-            notes
-          )
-          VALUES (
-            $1, $2, $3, $4, 'posted', $5, $6::date, $6::date,
-            $7, $8, $10, $9
-          )
-        `,
-        [
-          transactionId,
-          userId,
-          data.category_id ?? null,
-          data.transaction_type,
-          data.amount_cents,
-          data.transaction_date,
-          data.description ?? null,
-          data.merchant ?? null,
-          data.notes ?? null,
-          // Added with a personal API token (the iPhone Shortcut) or in the app.
-          req.user.apiTokenId ? "iphone_shortcut" : "manual",
-        ],
-      );
-
-      await insertEntry(run, userId, {
-        transactionId,
-        accountId: data.account_id,
-        role: data.transaction_type,
-        amountCents: signedAmount(data.transaction_type, data.amount_cents),
-      });
-
-      return findTransaction(run, userId, transactionId);
-    });
+    const created = await insertTransaction(
+      req.user.sub,
+      req.validated.body,
+      req.user.apiTokenId ? "iphone_shortcut" : "manual",
+    );
 
     res.status(201).json({
       success: true,
@@ -477,7 +485,7 @@ export const updateTransaction = async (req, res, next) => {
             updated_at = DEFAULT
           WHERE transaction_id = $1
             AND user_id = $2
-            AND status <> 'deleted'
+            AND status = 'posted'
         `,
         [
           transactionId,
@@ -524,8 +532,8 @@ export const updateTransaction = async (req, res, next) => {
 };
 
 // DELETE /api/v1/transactions/:transactionId
-// Soft delete, like archiving accounts and categories: the row stays for
-// history and audit, but disappears from every list.
+// Moves it to "Recently deleted" (trash.controller.js), where it can be
+// restored or deleted for good.
 export const deleteTransaction = async (req, res, next) => {
   try {
     const { transactionId } = req.validated.params;
@@ -545,7 +553,7 @@ export const deleteTransaction = async (req, res, next) => {
         FROM f_wallet.transactions AS t
         WHERE t.transaction_id = $1
           AND t.user_id = $2
-          AND t.status <> 'deleted'
+          AND t.status = 'posted'
       `,
       [transactionId, userId],
     );
@@ -574,7 +582,7 @@ export const deleteTransaction = async (req, res, next) => {
           updated_at = DEFAULT
         WHERE transaction_id = $1
           AND user_id = $2
-          AND status <> 'deleted'
+          AND status = 'posted'
       `,
       [transactionId, userId],
     );

@@ -1,20 +1,35 @@
-import {
-  Archive,
-  ArrowDownLeft,
-  ArrowUpRight,
-  GripVertical,
-  Pencil,
-} from "lucide-react";
+import { Archive, GripVertical, Pencil } from "lucide-react";
 import { cn } from "cn";
 
+import { BudgetMeter } from "./BudgetMeter";
+import { ActionMenu } from "../ui/action-menu";
 import { IconButton } from "../ui/icon-button";
-import { UsageBar } from "../ui/usage-bar";
 import { formatCents } from "../../lib/formatters";
 
-// One category row. It has no border of its own: CategoryBlock groups a
-// parent and its sub-categories inside one bordered block.
-//   budget: this month's { spentCents, limitCents }. Expense categories show
-//           the amount spent, plus a usage bar when limitCents > 0
+// "$20.00 left", "Fully used" or "$5.00 over".
+function LimitStatus({ spentCents, limitCents, currency }) {
+  const leftCents = limitCents - spentCents;
+
+  return (
+    <span
+      className={cn(
+        "shrink-0 text-xs tabular-nums",
+        leftCents < 0
+          ? "font-medium text-destructive"
+          : "text-muted-foreground",
+      )}
+    >
+      {leftCents === 0
+        ? "Fully used"
+        : `${formatCents(Math.abs(leftCents), currency)} ${leftCents < 0 ? "over" : "left"}`}
+    </span>
+  );
+}
+
+// One category inside a CategoryBlock: a parent as the block's heading, a
+// sub-category as a compact row under it.
+//   budget: this period's { spentCents, limitCents }. Expense categories show
+//           the amount spent, plus the limit and a meter when limitCents > 0
 export function CategoryCard({
   category,
   accountName,
@@ -24,21 +39,19 @@ export function CategoryCard({
   onArchive,
   dragHandleProps,
   dragHandleRef,
-  containerRef,
-  style,
   isDragging = false,
   isChild = false,
 }) {
-  const isIncome = category.category_type === "income";
-  const Icon = isIncome ? ArrowDownLeft : ArrowUpRight;
+  const name = category.category_name;
+  const showsSpending = category.category_type === "expense" && budget;
+  const hasLimit = showsSpending && budget.limitCents > 0;
+  const details = [accountName, category.notes].filter(Boolean).join(" · ");
 
   return (
     <div
-      ref={containerRef}
-      style={style}
       className={cn(
-        "group flex items-center gap-3 bg-card text-card-foreground transition-colors hover:bg-muted/40",
-        isChild ? "py-3 pr-4 pl-10" : "p-4",
+        "flex items-start gap-2 px-3 text-card-foreground sm:px-4",
+        isChild ? "py-2.5" : "py-4",
         isDragging && "opacity-50",
       )}
     >
@@ -46,65 +59,72 @@ export function CategoryCard({
         ref={dragHandleRef}
         {...dragHandleProps}
         icon={GripVertical}
-        label={`Reorder ${category.category_name}`}
-        className="cursor-grab touch-none active:cursor-grabbing"
+        label={`Reorder ${name}`}
+        className="-ml-1 cursor-grab touch-none text-muted-foreground/60 active:cursor-grabbing"
       />
 
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded-xl",
-          isChild ? "size-8" : "size-10",
-          isIncome ? "bg-income/10 text-income" : "bg-expense/10 text-expense",
-        )}
-      >
-        <Icon className={isChild ? "size-4" : "size-5"} />
-      </div>
+      <div className="min-w-0 flex-1 pt-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <p
+            className={cn(
+              "truncate",
+              isChild ? "text-sm" : "text-base font-semibold",
+            )}
+          >
+            {name}
+          </p>
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{category.category_name}</p>
-
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {accountName && <span>Default: {accountName}</span>}
-          {category.notes && (
-            <span className="max-w-full truncate">{category.notes}</span>
+          {showsSpending && (
+            <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              <span
+                className={cn(
+                  "font-semibold text-foreground",
+                  isChild ? "text-sm" : "text-base",
+                )}
+              >
+                {formatCents(budget.spentCents, currency)}
+              </span>
+              {hasLimit
+                ? ` of ${formatCents(budget.limitCents, currency)}`
+                : " spent"}
+            </p>
           )}
         </div>
 
-        {budget?.limitCents > 0 && (
-          <UsageBar
-            className="mt-2 max-w-md"
-            used={budget.spentCents / 100}
-            limit={budget.limitCents / 100}
-            currency={currency}
-            remainingLabel="left"
-            label={`${category.category_name} budget used`}
+        {hasLimit && (
+          <BudgetMeter
+            {...budget}
+            label={`${name} budget used`}
+            className={isChild ? "mt-2 h-1" : "mt-3 h-2"}
           />
+        )}
+
+        {(details || hasLimit) && (
+          <div className="mt-1.5 flex items-baseline justify-between gap-3">
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={accountName && "Default account"}
+            >
+              {details}
+            </p>
+            {hasLimit && <LimitStatus {...budget} currency={currency} />}
+          </div>
         )}
       </div>
 
-      {!isIncome && budget && (
-        <p
-          className="shrink-0 text-sm font-semibold tabular-nums"
-          title="Spent this budget period"
-        >
-          {formatCents(budget.spentCents, currency)}
-          <span className="sr-only"> spent this budget period</span>
-        </p>
-      )}
-
-      <div className="flex shrink-0 items-center gap-1">
-        <IconButton
-          icon={Pencil}
-          label={`Edit ${category.category_name}`}
-          onClick={() => onEdit(category)}
-        />
-        <IconButton
-          icon={Archive}
-          tone="destructive"
-          label={`Archive ${category.category_name}`}
-          onClick={() => onArchive(category)}
-        />
-      </div>
+      <ActionMenu
+        label={`${name} actions`}
+        className="-mr-1"
+        items={[
+          { icon: Pencil, label: "Edit", onClick: () => onEdit(category) },
+          {
+            icon: Archive,
+            label: "Archive",
+            destructive: true,
+            onClick: () => onArchive(category),
+          },
+        ]}
+      />
     </div>
   );
 }

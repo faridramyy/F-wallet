@@ -21,10 +21,9 @@ const env = {
     maxConnections: Number(process.env.DB_MAX_CONNECTIONS),
   },
 
-  cognito: {
-    userPoolId: process.env.COGNITO_USER_POOL_ID,
-    clientId: process.env.COGNITO_CLIENT_ID,
-  },
+  // There is no sign-in: everyone who reaches the API is this user, which is
+  // why it listens on this computer only (server.js).
+  user: { sub: process.env.LOCAL_USER_ID, email: process.env.LOCAL_USER_EMAIL },
 };
 
 export default env;

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { query, transaction } from "../../database/db.js";
 import { conflictOnDuplicate, createError } from "../../utils/http-error.js";
+import { deleteRuleForever } from "../recurring/recurring.service.js";
+import { deleteTransactionsForever } from "../transactions/trash.controller.js";
 import { upsertUser } from "../users/users.service.js";
 
 export const accountColumns = `
@@ -393,6 +395,86 @@ export const archiveAccount = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+// DELETE /api/v1/accounts/:accountId/permanent
+// Only an archived account, with everything recorded on it. Transfers and
+// refunds that touch it go too, which changes the other account's balance.
+export const deleteAccountForever = async (req, res) => {
+  const { accountId } = req.validated.params;
+  const userId = req.user.sub;
+
+  await transaction(async (client) => {
+    const run = (text, params) => client.query(text, params);
+
+    const account = await run(
+      `
+        SELECT account_id
+        FROM f_wallet.accounts
+        WHERE account_id = $1 AND user_id = $2 AND is_archived = TRUE
+      `,
+      [accountId, userId],
+    );
+
+    if (account.rowCount === 0) {
+      throw createError("Archived account not found.", 404);
+    }
+
+    const rules = await run(
+      `
+        SELECT recurring_rule_id
+        FROM f_wallet.recurring_rules
+        WHERE user_id = $1 AND account_id = $2
+      `,
+      [userId, accountId],
+    );
+    for (const rule of rules.rows) {
+      await deleteRuleForever(run, userId, rule.recurring_rule_id);
+    }
+
+    const found = await run(
+      `
+        SELECT transaction_id
+        FROM f_wallet.transaction_entries
+        WHERE user_id = $1 AND account_id = $2
+        UNION
+        SELECT transaction_id
+        FROM f_wallet.transactions
+        WHERE user_id = $1 AND scheduled_account_id = $2
+      `,
+      [userId, accountId],
+    );
+    await deleteTransactionsForever(
+      run,
+      userId,
+      found.rows.map((row) => row.transaction_id),
+    );
+
+    // Transfers edited to use other accounts keep no link to this one, but a
+    // group without its transaction would block the delete.
+    await run(
+      `
+        DELETE FROM f_wallet.transfer_groups
+        WHERE user_id = $1
+          AND (source_account_id = $2 OR destination_account_id = $2)
+      `,
+      [userId, accountId],
+    );
+    await run(
+      `
+        UPDATE f_wallet.categories
+        SET default_account_id = NULL, updated_at = DEFAULT
+        WHERE user_id = $1 AND default_account_id = $2
+      `,
+      [userId, accountId],
+    );
+    await run(
+      `DELETE FROM f_wallet.accounts WHERE user_id = $1 AND account_id = $2`,
+      [userId, accountId],
+    );
+  });
+
+  res.json({ success: true, data: {} });
 };
 
 // GET /api/v1/accounts/archived

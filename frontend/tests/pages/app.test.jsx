@@ -1,0 +1,99 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { expect, test } from "vitest";
+
+import App from "@/App";
+import { navigation } from "@/lib/navigation";
+import { fakeApi, openApp } from "../helpers/app";
+import { bootstrap, budget, transaction } from "../helpers/data";
+
+const settingsRoutes = {
+  "GET /api-tokens": { api_tokens: [] },
+  "GET /activity": { activity: [] },
+};
+
+test.each(navigation.map((item) => [item.label, item.path]))(
+  "%s opens",
+  async (label, path) => {
+    await openApp(path, {
+      data: { budgets: [budget()] },
+      transactions: [transaction()],
+      routes: settingsRoutes,
+    });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: label }),
+    ).toBeTruthy();
+  },
+);
+
+test("an app without any data still opens", async () => {
+  await openApp("/dashboard", {
+    data: { accounts: [], categories: [] },
+  });
+
+  expect(screen.getByRole("main")).toBeTruthy();
+});
+
+test("an unknown address goes to the dashboard", async () => {
+  await openApp("/nothing");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Dashboard" }),
+  ).toBeTruthy();
+});
+
+test("a failed start offers to try again", async () => {
+  let works = false;
+  fakeApi({
+    "GET /bootstrap": () => (works ? bootstrap() : new Error("Database down")),
+    "GET /transactions": { transactions: [], pagination: { has_more: false } },
+  });
+  render(
+    <MemoryRouter>
+      <App />
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByText("We couldn't load your data.")).toBeTruthy();
+  expect(await screen.findByText("Database down")).toBeTruthy();
+
+  works = true;
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("main")).toBeTruthy();
+});
+
+test("the bell counts budget alerts and reminders, and dismisses", async () => {
+  const { user, sent } = await openApp("/dashboard", {
+    data: {
+      budgets: [budget()],
+      reminders: [
+        {
+          reminder_id: "r1",
+          title: "Rent is due",
+          description: null,
+          due_date: "2026-06-15",
+        },
+      ],
+    },
+    transactions: [transaction({ amount_cents: 9000 })],
+    routes: { "DELETE /reminders/r1": {} },
+  });
+
+  await user.click(
+    screen.getByRole("button", { name: "Notifications, 2 new" }),
+  );
+  const popup = await screen.findByRole("dialog", { name: "Notifications" });
+  expect(popup.textContent).toContain("Food: 90% of budget used");
+
+  await user.click(
+    within(popup).getByRole("button", { name: "Dismiss Rent is due" }),
+  );
+  expect(
+    await screen.findByRole("button", {
+      name: "Notifications, 1 new",
+      hidden: true,
+    }),
+  ).toBeTruthy();
+  expect(sent("DELETE /reminders/r1")).toHaveLength(1);
+});

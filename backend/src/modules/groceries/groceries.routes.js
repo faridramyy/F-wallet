@@ -9,10 +9,12 @@ import {
   updateStore,
   archiveStore,
   restoreStore,
+  deleteStoreForever,
   createProduct,
   updateProduct,
   archiveProduct,
   restoreProduct,
+  deleteProductForever,
   createPrice,
   updatePrice,
   deletePrice,
@@ -41,6 +43,12 @@ router.patch("/stores/:storeId", validate(updateStoreSchema), updateStore);
 router.delete("/stores/:storeId", validate(storeIdSchema), archiveStore);
 router.post("/stores/:storeId/restore", validate(storeIdSchema), restoreStore);
 
+router.delete(
+  "/stores/:storeId/permanent",
+  validate(storeIdSchema),
+  deleteStoreForever,
+);
+
 router.post("/products", validate(createProductSchema), createProduct);
 router.patch(
   "/products/:productId",
@@ -56,6 +64,12 @@ router.post(
   "/products/:productId/restore",
   validate(productIdSchema),
   restoreProduct,
+);
+
+router.delete(
+  "/products/:productId/permanent",
+  validate(productIdSchema),
+  deleteProductForever,
 );
 
 router.post("/prices", validate(createPriceSchema), createPrice);

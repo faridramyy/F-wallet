@@ -560,6 +560,78 @@ export const restoreCategory = async (req, res, next) => {
   }
 };
 
+// DELETE /api/v1/categories/:categoryId/permanent
+// Only an archived category. Its transactions stay, without a category.
+export const deleteCategoryForever = async (req, res) => {
+  const { categoryId } = req.validated.params;
+  const userId = req.user.sub;
+
+  await transaction(async (client) => {
+    const ids = [userId, categoryId];
+
+    const category = await client.query(
+      `
+        SELECT category_id
+        FROM f_wallet.categories
+        WHERE user_id = $1 AND category_id = $2 AND is_archived = TRUE
+      `,
+      ids,
+    );
+
+    if (category.rowCount === 0) {
+      throw createError("Archived category not found.", 404);
+    }
+
+    // A recurring transaction can't exist without a category.
+    const rules = await client.query(
+      `
+        SELECT 1
+        FROM f_wallet.recurring_rules
+        WHERE user_id = $1 AND category_id = $2
+        LIMIT 1
+      `,
+      ids,
+    );
+
+    if (rules.rowCount > 0) {
+      throw createError(
+        "A recurring transaction uses this category. Change or delete it first.",
+        409,
+      );
+    }
+
+    await client.query(
+      `
+        UPDATE f_wallet.transactions
+        SET category_id = NULL, updated_at = DEFAULT
+        WHERE user_id = $1 AND category_id = $2
+      `,
+      ids,
+    );
+    await client.query(
+      `
+        DELETE FROM f_wallet.budget_categories
+        WHERE user_id = $1 AND category_id = $2
+      `,
+      ids,
+    );
+    await client.query(
+      `
+        UPDATE f_wallet.categories
+        SET parent_category_id = NULL, updated_at = DEFAULT
+        WHERE user_id = $1 AND parent_category_id = $2
+      `,
+      ids,
+    );
+    await client.query(
+      `DELETE FROM f_wallet.categories WHERE user_id = $1 AND category_id = $2`,
+      ids,
+    );
+  });
+
+  res.json({ success: true, data: {} });
+};
+
 // GET /api/v1/categories/archived
 export const getArchivedCategories = async (req, res, next) => {
   try {

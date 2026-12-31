@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useAuth } from "../components/providers/useAuth";
 import { arrayMove } from "@dnd-kit/sortable";
 import { Archive, CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 
@@ -16,20 +15,22 @@ import { useNotifications } from "../components/providers/useNotifications";
 import { useAppData } from "../components/providers/useAppData";
 import { createApi } from "../lib/api";
 import { getAccountType, summarizeAccounts } from "../lib/accounts";
+import { confirmDeleteForever } from "../lib/dialogs";
 import { formatCents } from "../lib/formatters";
 import { removeById, replaceById } from "../lib/collections";
 
 export function AccountsPage() {
-  const api = createApi(useAuth());
+  const api = createApi();
   const { toast, confirm } = useNotifications();
 
-  // Loaded once after sign-in (see AppDataProvider); no fetching in this page.
+  // Loaded once at startup (see AppDataProvider); no fetching in this page.
   const {
     accounts,
     setAccounts,
     archivedAccounts,
     setArchivedAccounts,
     currency,
+    reload,
   } = useAppData();
 
   const [activeTab, setActiveTab] = useState("active");
@@ -92,6 +93,24 @@ export function AccountsPage() {
       toast.success("Account restored.");
     } catch (err) {
       toast.error(err.message || "Unable to restore account.");
+    }
+  }
+
+  async function handleDeleteAccount(account) {
+    const confirmed = await confirmDeleteForever(confirm, {
+      name: account.account_name,
+      consequence:
+        "Every transaction and recurring transaction on it is deleted too, and so are its transfers and refunds, which changes the balance of the other accounts involved.",
+    });
+    if (!confirmed) return;
+
+    try {
+      await api.delete(`/accounts/${account.account_id}/permanent`);
+      toast.success("Account deleted.");
+      // Transactions, balances and categories all changed.
+      reload();
+    } catch (err) {
+      toast.error(err.message || "Unable to delete account.");
     }
   }
 
@@ -190,6 +209,7 @@ export function AccountsPage() {
         <ArchivedList
           noun="account"
           onRestore={handleRestoreAccount}
+          onDelete={handleDeleteAccount}
           items={archivedAccounts.map((account) => ({
             id: account.account_id,
             title: account.account_name,

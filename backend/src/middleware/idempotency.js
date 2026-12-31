@@ -13,7 +13,8 @@ import { createError } from "../utils/http-error.js";
 //                                      "Idempotent-Replayed: true"
 //   same key, same body, running    -> 409 idempotency_in_progress
 //   same key, different body        -> 422 idempotency_key_reused
-//   server error (5xx)              -> the key is released for a retry
+//   any error (4xx, 5xx)            -> nothing was saved, so the key is
+//                                      released for a retry
 //
 // Only API-token requests are covered (keys belong to a token); browser
 // requests and requests without the header pass straight through.
@@ -52,9 +53,9 @@ const deleteKey = (idempotencyKeyId) =>
     [idempotencyKeyId],
   );
 
-// Saves the response, or releases the key after a server error.
+// Saves the response, or releases the key after an error.
 const saveResponse = (idempotencyKeyId, status, body) => {
-  if (status >= 500) return deleteKey(idempotencyKeyId);
+  if (status >= 400) return deleteKey(idempotencyKeyId);
 
   return query(
     `

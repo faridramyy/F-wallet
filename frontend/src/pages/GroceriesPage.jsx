@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useAuth } from "../components/providers/useAuth";
+import { useMemo, useState } from "react";
 import {
   Plus,
   Receipt,
@@ -11,9 +10,7 @@ import {
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Spinner } from "../components/ui/spinner";
 import { TabBar } from "../components/ui/tab-bar";
-import { EmptyState } from "../components/ui/empty-state";
 import { CountLabel, PageToolbar } from "../components/common/PageToolbar";
 import { BestPriceList } from "../components/groceries/BestPriceList";
 import { PriceLog } from "../components/groceries/PriceLog";
@@ -25,6 +22,7 @@ import { useNotifications } from "../components/providers/useNotifications";
 import { useAppData } from "../components/providers/useAppData";
 import { createApi } from "../lib/api";
 import { replaceById, removeById } from "../lib/collections";
+import { confirmDeleteForever } from "../lib/dialogs";
 import { formatCents } from "../lib/formatters";
 import { getUnitKind, productLabel, summarizePrices } from "../lib/groceries";
 
@@ -38,44 +36,12 @@ const sortPrices = (list) =>
 
 const byName = (key) => (a, b) => a[key].localeCompare(b[key]);
 
-// Grocery data is only needed on this page, so it is loaded here (once per
-// visit) instead of with the rest of the app's data after sign-in.
-function useGroceryData(api) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const apiRef = useRef(api);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    apiRef.current
-      .get("/groceries")
-      .then(({ data: result }) => {
-        if (!cancelled) setData(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message || "Unable to load groceries.");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
-
-  const reload = () => {
-    setError(null);
-    setReloadKey((key) => key + 1);
-  };
-
-  return { data, setData, error, reload };
-}
-
 export function GroceriesPage() {
-  const api = createApi(useAuth());
+  const api = createApi();
   const { toast, confirm } = useNotifications();
-  const { currency } = useAppData();
-  const { data, setData, error, reload } = useGroceryData(api);
+  // Loaded once at startup (see AppDataProvider); no fetching in this page.
+  const { currency, groceries, setGroceries } = useAppData();
+  const { stores, products, prices } = groceries;
 
   const [activeTab, setActiveTab] = useState("best");
   const [search, setSearch] = useState("");
@@ -83,10 +49,6 @@ export function GroceriesPage() {
   const [priceDialog, setPriceDialog] = useState(null);
   const [productDialog, setProductDialog] = useState(null);
   const [storeDialog, setStoreDialog] = useState(null);
-
-  const stores = useMemo(() => data?.stores ?? [], [data]);
-  const products = useMemo(() => data?.products ?? [], [data]);
-  const prices = useMemo(() => data?.prices ?? [], [data]);
 
   const productById = useMemo(
     () => new Map(products.map((p) => [p.product_id, p])),
@@ -121,7 +83,7 @@ export function GroceriesPage() {
 
   // Replaces one list inside the loaded data.
   const update = (key, change) =>
-    setData((current) => ({ ...current, [key]: change(current[key]) }));
+    setGroceries((current) => ({ ...current, [key]: change(current[key]) }));
 
   // ------------------------------------------------------------- prices
 
@@ -222,6 +184,25 @@ export function GroceriesPage() {
         toast.error(err.message || `Unable to restore ${noun}.`);
       }
     },
+
+    async deleteForever(item) {
+      const confirmed = await confirmDeleteForever(confirm, {
+        name: item[nameKey],
+        consequence: "All of its logged prices are deleted too.",
+      });
+      if (!confirmed) return;
+
+      try {
+        await api.delete(`/groceries/${path}/${item[idKey]}/permanent`);
+        update(key, (list) => removeById(list, idKey, item[idKey]));
+        update("prices", (list) =>
+          list.filter((price) => price[idKey] !== item[idKey]),
+        );
+        toast.success(`${noun[0].toUpperCase()}${noun.slice(1)} deleted.`);
+      } catch (err) {
+        toast.error(err.message || `Unable to delete ${noun}.`);
+      }
+    },
   });
 
   const productActions = manage({
@@ -245,28 +226,6 @@ export function GroceriesPage() {
   });
 
   // ------------------------------------------------------------ render
-
-  if (error) {
-    return (
-      <EmptyState
-        icon={ShoppingBasket}
-        title="We couldn't load your groceries"
-        description={error}
-      >
-        <Button variant="outline" onClick={reload}>
-          Try again
-        </Button>
-      </EmptyState>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className="flex justify-center py-24">
-        <Spinner />
-      </div>
-    );
-  }
 
   const tabActions = {
     best: (
@@ -383,6 +342,7 @@ export function GroceriesPage() {
           onEdit={(product) => setProductDialog({ item: product })}
           onArchive={productActions.archive}
           onRestore={productActions.restore}
+          onDelete={productActions.deleteForever}
           items={products.map((product) => ({
             id: product.product_id,
             title: product.product_name,
@@ -407,6 +367,7 @@ export function GroceriesPage() {
           onEdit={(store) => setStoreDialog({ item: store })}
           onArchive={storeActions.archive}
           onRestore={storeActions.restore}
+          onDelete={storeActions.deleteForever}
           items={stores.map((store) => ({
             id: store.store_id,
             title: store.store_name,

@@ -33,6 +33,7 @@ export function BudgetCard({ budget, onEdit, onManageAllocations, onDelete }) {
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               {budget.name ? periodLabel : "Budget"}
+              {budget.resets_monthly && " · Resets every month"}
             </p>
           </div>
         </div>
@@ -53,7 +54,9 @@ export function BudgetCard({ budget, onEdit, onManageAllocations, onDelete }) {
       </div>
 
       <div className="mt-5">
-        <p className="text-xs text-muted-foreground">Total allocated</p>
+        <p className="text-xs text-muted-foreground">
+          {budget.resets_monthly ? "Allocated each month" : "Total allocated"}
+        </p>
         <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
           {formatCents(totalCents, currency)}
         </p>

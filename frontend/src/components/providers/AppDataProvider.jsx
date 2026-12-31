@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "./useAuth";
 
 import { AppDataContext } from "./contexts";
 import { createApi } from "../../lib/api";
+import { configureDates } from "../../lib/date-settings";
 import { removeById, replaceById } from "../../lib/collections";
 import {
   HISTORY_MONTHS,
@@ -57,20 +57,20 @@ const sortTransactions = (list) =>
 // Pages read the data with useAppData() instead of fetching it themselves.
 // After a create/update/delete, a page calls the matching setter so the
 // shared copy stays correct without another request.
-//
-// This provider is only mounted while the user is signed in, so signing out
-// unmounts it and all of the data is discarded.
 export function AppDataProvider({ children }) {
-  const auth = useAuth();
-  const { isAuthenticated } = auth;
-  const api = createApi(auth);
+  const api = createApi();
 
-  const [settings, setSettings] = useState(null);
+  const [settings, setSettingsState] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [archivedAccounts, setArchivedAccounts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [archivedCategories, setArchivedCategories] = useState([]);
   const [budgets, setBudgets] = useState([]);
+  // { stores, products, prices }
+  const [groceries, setGroceries] = useState(null);
+  // { rules, upcoming }
+  const [recurring, setRecurring] = useState(null);
+  const [reminders, setReminders] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [hasMoreTransactions, setHasMoreTransactions] = useState(false);
   const [loadingMoreTransactions, setLoadingMoreTransactions] = useState(false);
@@ -78,19 +78,23 @@ export function AppDataProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Dates everywhere follow the settings, so both change together.
+  const setSettings = (next) => {
+    configureDates(next);
+    setSettingsState(next);
+  };
+
   // Bumped by reload() to run the load effect again.
   const [reloadKey, setReloadKey] = useState(0);
 
   // The load in progress, tagged with the reloadKey it was started for.
   // React StrictMode runs effects twice in development; reusing the same
-  // request means the API is still called only once per sign-in or retry.
+  // request means the API is still called only once per start or retry.
   const inFlight = useRef(null);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-
     // Ignore a response that arrives after this effect was cleaned up
-    // (sign-out, a retry, or StrictMode's extra dev-mode run).
+    // (a retry, or StrictMode's extra dev-mode run).
     let cancelled = false;
 
     if (inFlight.current?.key !== reloadKey) {
@@ -106,10 +110,13 @@ export function AppDataProvider({ children }) {
 
     async function load() {
       try {
-        const [bootstrap, transactionWindow] = await request;
-        if (cancelled) return;
-
+        const [bootstrap, firstWindow] = await request;
         const data = bootstrap.data;
+        // Opening the app just posted recurring transactions, which the
+        // parallel request may have missed.
+        const transactionWindow =
+          data.posted > 0 ? await loadTransactionWindow(api) : firstWindow;
+        if (cancelled) return;
 
         setSettings(data.settings);
         setAccounts(data.accounts);
@@ -117,6 +124,9 @@ export function AppDataProvider({ children }) {
         setCategories(data.categories);
         setArchivedCategories(data.archived_categories);
         setBudgets(data.budgets);
+        setGroceries(data.groceries);
+        setRecurring(data.recurring);
+        setReminders(data.reminders);
         setTransactions(transactionWindow.transactions);
         setHasMoreTransactions(transactionWindow.hasMore);
       } catch (err) {
@@ -135,11 +145,9 @@ export function AppDataProvider({ children }) {
       cancelled = true;
     };
 
-    // Load once per sign-in (or per retry). The `auth` object changes identity
-    // when the token is renewed, and re-fetching then would flash the loading
-    // screen, so it is deliberately not a dependency.
+    // Load once (and again per retry); `api` is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, reloadKey]);
+  }, [reloadKey]);
 
   // Used by the "Try again" button after a failed load.
   const reload = () => {
@@ -179,6 +187,29 @@ export function AppDataProvider({ children }) {
       .get("/accounts")
       .then(({ data }) => setAccounts(data.accounts))
       .catch((error) => console.error("Failed to refresh balances:", error));
+
+  // Sends a change to a recurring transaction. The API answers with the whole
+  // new schedule, and says when it added transactions that are due.
+  const saveRecurring = async (method, path, body) => {
+    const { data } = await api[method](`/recurring${path}`, body);
+
+    setRecurring({ rules: data.rules, upcoming: data.upcoming });
+
+    if (data.posted > 0) {
+      const loaded = await loadTransactionWindow(api);
+      setTransactions(loaded.transactions);
+      setHasMoreTransactions(loaded.hasMore);
+      refreshAccounts();
+    }
+  };
+
+  // Without an id, dismisses all of them.
+  const dismissReminder = async (reminderId) => {
+    await api.delete(reminderId ? `/reminders/${reminderId}` : "/reminders");
+    setReminders((current) =>
+      reminderId ? removeById(current, "reminder_id", reminderId) : [],
+    );
+  };
 
   const createTransaction = async (body) => {
     const { data } = await api.post("/transactions", body);
@@ -287,6 +318,12 @@ export function AppDataProvider({ children }) {
     setArchivedCategories,
     budgets,
     setBudgets,
+    groceries,
+    setGroceries,
+    recurring,
+    saveRecurring,
+    reminders,
+    dismissReminder,
     transactions,
     hasMoreTransactions,
     loadingMoreTransactions,
@@ -294,6 +331,7 @@ export function AppDataProvider({ children }) {
     createTransaction,
     updateTransaction,
     deleteTransaction,
+    applySaved,
     createTransfer,
     updateTransfer,
     createRefund,

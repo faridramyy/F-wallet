@@ -1,6 +1,12 @@
 -- =====================================================================
--- F-Wallet Complete Database Schema
--- Database: Amazon Aurora DSQL
+-- The complete F-Wallet database.
+--
+-- Money is stored in cents. Every table except schema_migrations (made by
+-- migrate.js) belongs to one user, and foreign keys include user_id so a row
+-- can never point at another user's data.
+--
+-- This file is already applied to existing databases, so never edit it.
+-- For a change, add 002_<what_changes>.sql and run: npm run migrate
 -- =====================================================================
 
 
@@ -522,19 +528,23 @@ CREATE TABLE f_wallet.transaction_entries (
 CREATE TABLE f_wallet.budgets (
     budget_id     uuid NOT NULL,
     user_id       varchar(128) NOT NULL,
-    budget_year   integer NOT NULL,
-    budget_month  integer NOT NULL,
+    -- No longer used: budgets have dates now.
+    budget_year   integer,
+    budget_month  integer,
     name          varchar(100),
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now(),
+    start_date    date,
+    end_date      date,
+
+    -- true: the limits apply to each month between the dates, not to the
+    -- whole period.
+    resets_monthly boolean,
 
     CONSTRAINT budgets_pkey PRIMARY KEY (budget_id),
 
     CONSTRAINT uq_budgets_user_id
         UNIQUE (user_id, budget_id),
-
-    CONSTRAINT uq_budgets_user_month
-        UNIQUE (user_id, budget_year, budget_month),
 
     CONSTRAINT fk_budgets_user
         FOREIGN KEY (user_id)
@@ -544,7 +554,15 @@ CREATE TABLE f_wallet.budgets (
         CHECK (budget_month BETWEEN 1 AND 12),
 
     CONSTRAINT chk_budgets_year
-        CHECK (budget_year BETWEEN 2000 AND 9999)
+        CHECK (budget_year BETWEEN 2000 AND 9999),
+
+    -- The API also refuses budgets whose dates overlap.
+    CONSTRAINT chk_budgets_dates
+        CHECK (
+            start_date IS NOT NULL
+            AND end_date IS NOT NULL
+            AND end_date >= start_date
+        )
 );
 
 
@@ -658,79 +676,143 @@ CREATE TABLE f_wallet.reminders (
 
 
 -- =====================================================================
--- 12. GROCERY LISTS
+-- 12-14. GROCERY PRICES
+--
+-- Prices are compared per unit so package sizes don't matter:
+--   weight products -> price per kg   (package_unit g, kg, lb, oz)
+--   volume products -> price per L    (package_unit ml, l)
+--   count products  -> price per item (package_unit each)
+-- A product's unit_kind decides which package units its prices may use
+-- (checked in the API, since a CHECK can't look at another table).
 -- =====================================================================
 
-CREATE TABLE f_wallet.grocery_lists (
-    grocery_list_id  uuid NOT NULL,
-    user_id          varchar(128) NOT NULL,
-    name             varchar(100) NOT NULL,
-    status           varchar(20) NOT NULL DEFAULT 'active',
-    completed_at     timestamptz,
-    created_at       timestamptz NOT NULL DEFAULT now(),
-    updated_at       timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT grocery_lists_pkey PRIMARY KEY (grocery_list_id),
+-- =====================================================================
+-- 12. GROCERY STORES
+-- =====================================================================
 
-    CONSTRAINT uq_grocery_lists_user_id
-        UNIQUE (user_id, grocery_list_id),
+CREATE TABLE f_wallet.grocery_stores (
+    store_id     uuid NOT NULL,
+    user_id      varchar(128) NOT NULL,
+    store_name   varchar(100) NOT NULL,
+    location     varchar(150),
+    notes        text,
+    is_archived  boolean NOT NULL DEFAULT false,
+    archived_at  timestamptz,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    updated_at   timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT fk_grocery_lists_user
+    CONSTRAINT grocery_stores_pkey PRIMARY KEY (store_id),
+
+    CONSTRAINT uq_grocery_stores_user_id
+        UNIQUE (user_id, store_id),
+
+    CONSTRAINT uq_grocery_stores_user_name
+        UNIQUE (user_id, store_name),
+
+    CONSTRAINT fk_grocery_stores_user
         FOREIGN KEY (user_id)
         REFERENCES f_wallet.users (user_id),
 
-    CONSTRAINT chk_grocery_lists_status
-        CHECK (status IN ('active', 'completed')),
-
-    CONSTRAINT chk_grocery_lists_completed_at
+    CONSTRAINT chk_grocery_stores_archived_at
         CHECK (
-            (status = 'completed' AND completed_at IS NOT NULL)
+            (is_archived = true AND archived_at IS NOT NULL)
             OR
-            (status = 'active' AND completed_at IS NULL)
+            (is_archived = false AND archived_at IS NULL)
         )
 );
 
 
 -- =====================================================================
--- 13. GROCERY ITEMS
+-- 13. GROCERY PRODUCTS
 -- =====================================================================
 
-CREATE TABLE f_wallet.grocery_items (
-    grocery_item_id  uuid NOT NULL,
-    user_id          varchar(128) NOT NULL,
-    grocery_list_id  uuid NOT NULL,
-    item_name        varchar(150) NOT NULL,
-    quantity         numeric,
-    unit             varchar(30),
-    notes            text,
-    is_purchased     boolean NOT NULL DEFAULT false,
-    display_order    integer NOT NULL DEFAULT 0,
-    created_at       timestamptz NOT NULL DEFAULT now(),
-    updated_at       timestamptz NOT NULL DEFAULT now(),
+CREATE TABLE f_wallet.grocery_products (
+    product_id    uuid NOT NULL,
+    user_id       varchar(128) NOT NULL,
+    product_name  varchar(150) NOT NULL,
+    brand         varchar(100),
+    unit_kind     varchar(10) NOT NULL,
+    notes         text,
+    is_archived   boolean NOT NULL DEFAULT false,
+    archived_at   timestamptz,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT grocery_items_pkey PRIMARY KEY (grocery_item_id),
+    CONSTRAINT grocery_products_pkey PRIMARY KEY (product_id),
 
-    CONSTRAINT uq_grocery_items_user_id
-        UNIQUE (user_id, grocery_item_id),
+    CONSTRAINT uq_grocery_products_user_id
+        UNIQUE (user_id, product_id),
 
-    CONSTRAINT fk_grocery_items_user
+    -- Two products with the same name and no brand aren't caught here
+    -- (NULLs never clash in UNIQUE); the API checks that case.
+    CONSTRAINT uq_grocery_products_user_name_brand
+        UNIQUE (user_id, product_name, brand),
+
+    CONSTRAINT fk_grocery_products_user
         FOREIGN KEY (user_id)
         REFERENCES f_wallet.users (user_id),
 
-    CONSTRAINT fk_grocery_items_list
-        FOREIGN KEY (user_id, grocery_list_id)
-        REFERENCES f_wallet.grocery_lists (user_id, grocery_list_id),
+    CONSTRAINT chk_grocery_products_unit_kind
+        CHECK (unit_kind IN ('weight', 'volume', 'count')),
 
-    CONSTRAINT chk_grocery_items_quantity
-        CHECK (quantity IS NULL OR quantity > 0),
-
-    CONSTRAINT chk_grocery_items_display_order
-        CHECK (display_order >= 0)
+    CONSTRAINT chk_grocery_products_archived_at
+        CHECK (
+            (is_archived = true AND archived_at IS NOT NULL)
+            OR
+            (is_archived = false AND archived_at IS NULL)
+        )
 );
 
 
 -- =====================================================================
--- 14. API TOKENS
+-- 14. GROCERY PRICES
+-- =====================================================================
+
+CREATE TABLE f_wallet.grocery_prices (
+    price_id          uuid NOT NULL,
+    user_id           varchar(128) NOT NULL,
+    product_id        uuid NOT NULL,
+    store_id          uuid NOT NULL,
+    price_cents       bigint NOT NULL,
+    package_quantity  numeric(10, 3) NOT NULL DEFAULT 1,
+    package_unit      varchar(10) NOT NULL DEFAULT 'each',
+    is_sale           boolean NOT NULL DEFAULT false,
+    observed_on       date NOT NULL,
+    notes             text,
+    created_at        timestamptz NOT NULL DEFAULT now(),
+    updated_at        timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT grocery_prices_pkey PRIMARY KEY (price_id),
+
+    CONSTRAINT uq_grocery_prices_user_id
+        UNIQUE (user_id, price_id),
+
+    CONSTRAINT fk_grocery_prices_user
+        FOREIGN KEY (user_id)
+        REFERENCES f_wallet.users (user_id),
+
+    CONSTRAINT fk_grocery_prices_product
+        FOREIGN KEY (user_id, product_id)
+        REFERENCES f_wallet.grocery_products (user_id, product_id),
+
+    CONSTRAINT fk_grocery_prices_store
+        FOREIGN KEY (user_id, store_id)
+        REFERENCES f_wallet.grocery_stores (user_id, store_id),
+
+    CONSTRAINT chk_grocery_prices_price
+        CHECK (price_cents > 0),
+
+    CONSTRAINT chk_grocery_prices_package_quantity
+        CHECK (package_quantity > 0),
+
+    CONSTRAINT chk_grocery_prices_package_unit
+        CHECK (package_unit IN ('each', 'g', 'kg', 'lb', 'oz', 'ml', 'l'))
+);
+
+
+-- =====================================================================
+-- 15. API TOKENS
 -- =====================================================================
 
 CREATE TABLE f_wallet.api_tokens (
@@ -744,6 +826,9 @@ CREATE TABLE f_wallet.api_tokens (
     revoked_at    timestamptz,
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now(),
+
+    -- Shown in Settings to tell tokens apart; the full token is never stored.
+    token_last_four varchar(4),
 
     CONSTRAINT api_tokens_pkey PRIMARY KEY (api_token_id),
 
@@ -773,7 +858,7 @@ CREATE TABLE f_wallet.api_tokens (
 
 
 -- =====================================================================
--- 15. API IDEMPOTENCY KEYS
+-- 16. API IDEMPOTENCY KEYS
 -- =====================================================================
 
 CREATE TABLE f_wallet.api_idempotency_keys (
@@ -820,7 +905,7 @@ CREATE TABLE f_wallet.api_idempotency_keys (
 
 
 -- =====================================================================
--- 16. AUDIT LOGS
+-- 17. AUDIT LOGS
 -- =====================================================================
 
 CREATE TABLE f_wallet.audit_logs (
@@ -847,7 +932,7 @@ CREATE TABLE f_wallet.audit_logs (
 
 
 -- =====================================================================
--- 17. MONTHLY REPORTS
+-- 18. MONTHLY REPORTS
 -- =====================================================================
 
 CREATE TABLE f_wallet.monthly_reports (
@@ -890,46 +975,50 @@ CREATE TABLE f_wallet.monthly_reports (
 
 
 -- =====================================================================
--- 18. INDEXES
+-- 19. INDEXES
 -- =====================================================================
 
 -- Every active-or-archived account keeps a unique position per user;
 -- accounts.controller.js reorderAccounts relies on this.
-CREATE UNIQUE INDEX ASYNC uq_accounts_user_display_order
+CREATE UNIQUE INDEX uq_accounts_user_display_order
     ON f_wallet.accounts (user_id, display_order);
 
 -- Child categories of a parent (archive / restore / move checks).
-CREATE INDEX ASYNC idx_categories_user_parent
+CREATE INDEX idx_categories_user_parent
     ON f_wallet.categories (user_id, parent_category_id);
 
 -- Transaction list: WHERE user_id = ? ORDER BY transaction_date DESC.
-CREATE INDEX ASYNC idx_transactions_user_date
+CREATE INDEX idx_transactions_user_date
     ON f_wallet.transactions (user_id, transaction_date, created_at);
 
 -- Prevents generating the same recurring occurrence twice.
-CREATE UNIQUE INDEX ASYNC uq_transactions_recurring_occurrence
+CREATE UNIQUE INDEX uq_transactions_recurring_occurrence
     ON f_wallet.transactions (user_id, recurring_rule_id, recurrence_occurrence_date);
 
 -- Entries of a transaction (loaded for every transaction returned).
-CREATE INDEX ASYNC idx_transaction_entries_user_transaction
+CREATE INDEX idx_transaction_entries_user_transaction
     ON f_wallet.transaction_entries (user_id, transaction_id);
 
 -- Entries of an account: account filter and balance = opening + SUM(entries).
-CREATE INDEX ASYNC idx_transaction_entries_user_account
+CREATE INDEX idx_transaction_entries_user_account
     ON f_wallet.transaction_entries (user_id, account_id);
 
 -- Scheduler: find rules that are due.
-CREATE INDEX ASYNC idx_recurring_rules_status_next_date
+CREATE INDEX idx_recurring_rules_status_next_date
     ON f_wallet.recurring_rules (status, next_occurrence_date);
 
 -- Email job: find reminders ready to send.
-CREATE INDEX ASYNC idx_reminders_email_status_send_at
+CREATE INDEX idx_reminders_email_status_send_at
     ON f_wallet.reminders (email_status, email_send_at);
 
 -- Cleanup job: delete expired idempotency keys.
-CREATE INDEX ASYNC idx_api_idempotency_keys_expires_at
+CREATE INDEX idx_api_idempotency_keys_expires_at
     ON f_wallet.api_idempotency_keys (expires_at);
 
 -- Audit history of one record.
-CREATE INDEX ASYNC idx_audit_logs_user_entity
+CREATE INDEX idx_audit_logs_user_entity
     ON f_wallet.audit_logs (user_id, entity_type, entity_id, created_at);
+
+-- Best-price lookups: latest price per product and store.
+CREATE INDEX idx_grocery_prices_product_store_date
+    ON f_wallet.grocery_prices (user_id, product_id, store_id, observed_on);

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { query } from "../../database/db.js";
+import { query, transaction } from "../../database/db.js";
 import { conflictOnDuplicate, createError } from "../../utils/http-error.js";
 import { pickUpdate } from "../../utils/patch.js";
 import { upsertUser } from "../users/users.service.js";
@@ -46,50 +46,53 @@ const priceColumns = `
 const ok = (res, data, status = 200) =>
   res.status(status).json({ success: true, data });
 
-// GET /api/v1/groceries
+// Shared by GET /api/v1/groceries and GET /api/v1/bootstrap.
 //
-// Everything the Groceries page needs in one response: stores, products
-// (active and archived, so old prices still have a name) and the whole
-// price log, newest first. The client works out unit and best prices.
-export const getGroceries = async (req, res, next) => {
-  try {
-    const userId = req.user.sub;
-
-    const [stores, products, prices] = await Promise.all([
-      query(
-        `
+// Everything the Groceries page needs: stores, products (active and
+// archived, so old prices still have a name) and the whole price log, newest
+// first. The client works out unit and best prices.
+export const fetchGroceries = async (userId) => {
+  const [stores, products, prices] = await Promise.all([
+    query(
+      `
           SELECT ${storeColumns}
           FROM f_wallet.grocery_stores
           WHERE user_id = $1
           ORDER BY store_name ASC
         `,
-        [userId],
-      ),
-      query(
-        `
+      [userId],
+    ),
+    query(
+      `
           SELECT ${productColumns}
           FROM f_wallet.grocery_products
           WHERE user_id = $1
           ORDER BY product_name ASC, brand ASC NULLS FIRST
         `,
-        [userId],
-      ),
-      query(
-        `
+      [userId],
+    ),
+    query(
+      `
           SELECT ${priceColumns}
           FROM f_wallet.grocery_prices
           WHERE user_id = $1
           ORDER BY observed_on DESC, created_at DESC
         `,
-        [userId],
-      ),
-    ]);
+      [userId],
+    ),
+  ]);
 
-    ok(res, {
-      stores: stores.rows,
-      products: products.rows,
-      prices: prices.rows,
-    });
+  return {
+    stores: stores.rows,
+    products: products.rows,
+    prices: prices.rows,
+  };
+};
+
+// GET /api/v1/groceries
+export const getGroceries = async (req, res, next) => {
+  try {
+    ok(res, await fetchGroceries(req.user.sub));
   } catch (error) {
     next(error);
   }
@@ -97,8 +100,9 @@ export const getGroceries = async (req, res, next) => {
 
 // ------------------------------------------------- archive and restore
 
-// Stores and products are archived, never deleted, so their prices keep
-// pointing at something. Archived ones can't get new prices.
+// Stores and products are archived first, so their prices keep pointing at
+// something. Archived ones can't get new prices, and can be deleted for good
+// together with their prices.
 const archiveHandlers = ({ table, idColumn, param, columns, key, noun }) => {
   const setArchived = (archived) => async (req, res, next) => {
     try {
@@ -127,7 +131,44 @@ const archiveHandlers = ({ table, idColumn, param, columns, key, noun }) => {
     }
   };
 
-  return { archive: setArchived(true), restore: setArchived(false) };
+  const deleteForever = async (req, res) => {
+    const ids = [req.validated.params[param], req.user.sub];
+
+    await transaction(async (client) => {
+      const found = await client.query(
+        `
+          SELECT 1
+          FROM f_wallet.${table}
+          WHERE ${idColumn} = $1 AND user_id = $2 AND is_archived = TRUE
+        `,
+        ids,
+      );
+
+      if (found.rowCount === 0) {
+        throw createError(`Archived ${key} not found.`, 404);
+      }
+
+      await client.query(
+        `
+          DELETE FROM f_wallet.grocery_prices
+          WHERE ${idColumn} = $1 AND user_id = $2
+        `,
+        ids,
+      );
+      await client.query(
+        `DELETE FROM f_wallet.${table} WHERE ${idColumn} = $1 AND user_id = $2`,
+        ids,
+      );
+    });
+
+    ok(res, {});
+  };
+
+  return {
+    archive: setArchived(true),
+    restore: setArchived(false),
+    deleteForever,
+  };
 };
 
 // ---------------------------------------------------------------- stores
@@ -227,6 +268,9 @@ export const archiveStore = storeArchive.archive;
 
 // POST /api/v1/groceries/stores/:storeId/restore
 export const restoreStore = storeArchive.restore;
+
+// DELETE /api/v1/groceries/stores/:storeId/permanent
+export const deleteStoreForever = storeArchive.deleteForever;
 
 // -------------------------------------------------------------- products
 
@@ -386,6 +430,9 @@ export const archiveProduct = productArchive.archive;
 
 // POST /api/v1/groceries/products/:productId/restore
 export const restoreProduct = productArchive.restore;
+
+// DELETE /api/v1/groceries/products/:productId/permanent
+export const deleteProductForever = productArchive.deleteForever;
 
 // ---------------------------------------------------------------- prices
 

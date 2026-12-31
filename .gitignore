@@ -44,3 +44,6 @@ build/
 
 todo.txt
 .claude
+
+# The live database and its backups: personal data, never commit
+/data/

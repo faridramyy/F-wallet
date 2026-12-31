@@ -14,7 +14,7 @@ function ChildList({ parent, nodes, ...props }) {
       getId={(node) => node.category.category_id}
       disabled={disabled}
       onReorder={(from, to) => onReorder(parent.category_id, from, to)}
-      className="divide-y divide-border border-t border-border"
+      className="divide-y divide-border border-t border-border bg-muted/20"
       renderItem={(node, { containerRef, style, isOverlay, ...handle }) => (
         <div
           ref={containerRef}

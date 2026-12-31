@@ -1,12 +1,9 @@
 name: CI
 
-# Checks every pull request and every push to a branch other than main.
-# Pushes to main run these same checks through deploy.yml before deploying.
+# Checks every pull request and every push.
 on:
   pull_request:
   push:
-    branches-ignore: [main]
-  workflow_call:
 
 permissions:
   contents: read
@@ -26,7 +23,7 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version-file: .nvmrc
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -44,20 +41,63 @@ jobs:
       - name: Check backend syntax
         run: find backend/src shared -name '*.js' -print0 | xargs -0 -n1 node --check
 
-      - name: Run tests
-        env:
-          COGNITO_USER_POOL_ID: ca-central-1_Placeholder
-          COGNITO_CLIENT_ID: placeholder
-        run: npm test
-
       # Loads every backend module (routes, middleware, database code) without
-      # connecting to anything, so a broken import fails here, not in AWS.
+      # connecting to anything, so a broken import fails here.
       - name: Load backend
         env:
           NODE_ENV: test
-          COGNITO_USER_POOL_ID: ca-central-1_Placeholder
-          COGNITO_CLIENT_ID: placeholder
         run: node -e 'await import("./backend/src/app.js"); console.log("Backend loads")'
 
-      - name: Package Lambda
-        run: ./scripts/package-lambda.sh
+  test-backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Every test file makes its own database in here and drops it again.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run backend tests
+        env:
+          TEST_DB_PORT: 5432
+        run: npm run test:backend
+
+  test-frontend:
+    name: Frontend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run frontend tests
+        run: npm run test:frontend
