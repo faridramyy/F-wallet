@@ -83,8 +83,10 @@ and so do the amounts inside a form you open to edit.
 
 The bell shows recurring payments coming up, categories at 80% of their budget
 or more, Apple Pay payments that could not be recorded or used an unknown card,
-and finished monthly reports. Each kind can be turned off in Settings. A budget
-alert stays until spending is back under 80%; the others can be dismissed.
+and finished monthly reports. Each kind can be turned off in Settings. The X
+dismisses one and "Clear all" dismisses all of them. A dismissed budget alert
+comes back next month, or when the limit is passed. This browser remembers which
+ones were dismissed.
 
 A recurring transaction also has its own reminder switch. It only works while
 "Recurring transaction reminders" is on in Settings.

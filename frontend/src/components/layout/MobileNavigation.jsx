@@ -7,9 +7,9 @@ export function MobileNavigation() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-1/2 z-50 w-[calc(100%-32px)] max-w-105 -translate-x-1/2 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] text-card-foreground backdrop-blur-xl md:hidden"
     >
-      <div className="flex items-center justify-between gap-1 rounded-xl border border-border bg-card/90 p-2 text-card-foreground shadow-lg backdrop-blur-xl">
+      <div className="mx-auto flex max-w-lg items-center justify-between px-1 py-1.5">
         {navigation.map(({ path, label, mobileLabel, icon: Icon }) => (
           <NavLink
             key={path}
@@ -17,7 +17,7 @@ export function MobileNavigation() {
             aria-label={label}
             className={({ isActive }) =>
               cn(
-                "flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2.5 transition-colors",
+                "flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-lg py-2.5 transition-colors",
                 isActive
                   ? "bg-accent text-accent-foreground"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -26,8 +26,8 @@ export function MobileNavigation() {
           >
             {({ isActive }) => (
               <>
-                <Icon size={21} strokeWidth={isActive ? 2.3 : 1.8} />
-                <span className="text-2xs leading-none font-semibold">
+                <Icon size={26} strokeWidth={isActive ? 2.3 : 1.8} />
+                <span className="text-[0.6875rem] leading-none font-semibold">
                   {mobileLabel}
                 </span>
               </>

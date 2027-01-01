@@ -312,7 +312,8 @@ function expenseCentsByCategory(transactions) {
 }
 
 // Budget limits that are nearly used up (80%) or passed, for the budget
-// covering today, most used first.
+// covering today, most used first. The id changes each month and when the limit
+// is passed, so a dismissed alert comes back when there is something new to say.
 export function budgetAlerts(budgets, transactions) {
   const { current } = getMonthContext();
   const { allocations, spent } = getMonthBudgetUse(
@@ -323,12 +324,18 @@ export function budgetAlerts(budgets, transactions) {
   );
 
   return allocations
-    .map((a) => ({
-      id: a.category_id,
-      name: a.category_name,
-      spentCents: spent[a.category_id] ?? 0,
-      limitCents: Number(a.allocated_cents ?? 0),
-    }))
+    .map((a) => {
+      const spentCents = spent[a.category_id] ?? 0;
+      const limitCents = Number(a.allocated_cents ?? 0);
+      const level = spentCents > limitCents ? "over" : "near";
+
+      return {
+        id: `${a.category_id}:${current.year}-${current.month}:${level}`,
+        name: a.category_name,
+        spentCents,
+        limitCents,
+      };
+    })
     .filter((a) => a.limitCents > 0 && a.spentCents >= a.limitCents * 0.8)
     .sort((a, b) => b.spentCents / b.limitCents - a.spentCents / a.limitCents);
 }

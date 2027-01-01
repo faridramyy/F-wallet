@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { expect, test } from "vitest";
@@ -109,6 +115,61 @@ test("the bell counts budget alerts and reminders, and dismisses", async () => {
     }),
   ).toBeTruthy();
   expect(sent("DELETE /reminders/r1")).toHaveLength(1);
+});
+
+test("budget alerts can be dismissed, and return when the limit is passed", async () => {
+  const open = (amount_cents) =>
+    openApp("/dashboard", {
+      data: { budgets: [budget()] },
+      transactions: [transaction({ amount_cents })],
+    });
+  const { user } = await open(9000);
+
+  await user.click(
+    screen.getByRole("button", { name: "Notifications, 1 new" }),
+  );
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Dismiss Food: 90% of budget used",
+    }),
+  );
+  expect(await screen.findByText("Nothing new.")).toBeTruthy();
+
+  cleanup();
+  await open(9500);
+  expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
+
+  cleanup();
+  await open(11000);
+  expect(
+    screen.getByRole("button", { name: "Notifications, 1 new" }),
+  ).toBeTruthy();
+});
+
+test("clear all dismisses budget alerts and reminders", async () => {
+  const { user, sent } = await openApp("/dashboard", {
+    data: {
+      budgets: [budget()],
+      reminders: [
+        {
+          reminder_id: "r1",
+          title: "Rent is due",
+          description: null,
+          due_date: "2026-06-15",
+        },
+      ],
+    },
+    transactions: [transaction({ amount_cents: 9000 })],
+    routes: { "DELETE /reminders": {} },
+  });
+
+  await user.click(
+    screen.getByRole("button", { name: "Notifications, 2 new" }),
+  );
+  await user.click(await screen.findByRole("button", { name: "Clear all" }));
+
+  expect(await screen.findByText("Nothing new.")).toBeTruthy();
+  expect(sent("DELETE /reminders")).toHaveLength(1);
 });
 
 test.each(["/dashboard", "/transactions", "/accounts", "/categories"])(
