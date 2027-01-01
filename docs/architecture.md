@@ -1,6 +1,8 @@
 # Architecture
 
-Three programs run on your computer. Nothing is sent to a server elsewhere.
+Three programs run on your computer. Nothing is sent to a server elsewhere. On
+the Raspberry Pi the API also serves the built frontend, so there are two; see
+[raspberry-pi.md](raspberry-pi.md).
 
 ```
 Browser                    API                         Database
@@ -28,6 +30,7 @@ themselves when their code changes.
 | `shared`                          | Rules used by both sides                                        |
 | `backend/tests`, `frontend/tests` | Tests                                                           |
 | `data`                            | Your database and backups; ignored by git                       |
+| `deploy`                          | What the Raspberry Pi needs to run the app                      |
 
 `shared` has two files. `validation.js` holds the rules for every form, so the
 browser and the API refuse the same things. `schedule.js` works out the dates
@@ -62,7 +65,8 @@ For example, adding a transaction (`POST /api/v1/transactions`):
 
 ## Users and security
 
-There is no sign-in and no password. Two things protect the data:
+There is no sign-in and no password. On a computer, two things protect the data
+(for the Pi, see [raspberry-pi.md](raspberry-pi.md#who-can-open-it)):
 
 - The API and Postgres listen on `127.0.0.1`, which other computers and phones
   cannot reach.

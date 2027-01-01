@@ -11,7 +11,7 @@ import { buildShortcutPrompt } from "../../lib/shortcut-prompt";
 
 // A phone can't reach the API at localhost.
 const IS_LOCAL_API = /\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(
-  API_BASE_URL ?? "",
+  API_BASE_URL,
 );
 
 // How to make the iPhone Shortcut that records Apple Pay payments.

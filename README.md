@@ -1,9 +1,14 @@
 # F-wallet
 
-A personal finance app that runs on your own computer: accounts, transactions,
-budgets, recurring payments and grocery prices. A React frontend, an Express
-API and a Postgres database. There is no sign-in, and the API only accepts
-requests from this computer.
+A personal finance app that runs on your own Raspberry Pi or computer:
+accounts, transactions, budgets, recurring payments and grocery prices. A React
+frontend, an Express API and a Postgres database. There is no sign-in: on a
+computer the API only accepts requests from that computer, and on the Pi only
+from your own Tailscale account.
+
+The app for daily use is on the Pi, and updates itself after a push to `main`:
+see [docs/raspberry-pi.md](docs/raspberry-pi.md). The rest of this page is about
+running it on a computer, to work on the code.
 
 ## Run it
 
@@ -41,6 +46,7 @@ it would delete the `data` folder. More in [docs/database.md](docs/database.md).
 | File                                               | About                                              |
 | -------------------------------------------------- | -------------------------------------------------- |
 | [docs/setup.md](docs/setup.md)                     | Installing on a new computer, the settings files   |
+| [docs/raspberry-pi.md](docs/raspberry-pi.md)       | The app for daily use: access, updates, backups    |
 | [docs/features.md](docs/features.md)               | What each page does and the rules behind it        |
 | [docs/architecture.md](docs/architecture.md)       | The parts, how they connect, where the code is     |
 | [docs/database.md](docs/database.md)               | Tables, backups, restoring, changing the structure |

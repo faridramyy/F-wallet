@@ -1,0 +1,16 @@
+# The image is public: only what is listed here may go into it.
+*
+!package.json
+!package-lock.json
+!backend/package.json
+!backend/src
+!frontend/package.json
+!frontend/index.html
+!frontend/vite.config.js
+!frontend/jsconfig.json
+!frontend/components.json
+!frontend/public
+!frontend/src
+!shared
+**/.DS_Store
+**/.env*

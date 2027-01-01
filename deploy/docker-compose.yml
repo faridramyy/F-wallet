@@ -1,0 +1,50 @@
+# F-wallet on the Raspberry Pi, see docs/raspberry-pi.md.
+name: f-wallet
+
+services:
+  app:
+    image: ghcr.io/faridramyy/f-wallet:latest
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4010
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_DATABASE_NAME: postgres
+      DB_MAX_CONNECTIONS: 5
+    # Only the Pi itself reaches this port. Tailscale Serve passes requests on.
+    ports:
+      - "127.0.0.1:4010:4010"
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: always
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch("http://127.0.0.1:4010/api/v1/health/db",
+          { headers: { "Tailscale-User-Login": process.env.TAILSCALE_LOGIN } })
+          .then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+
+  # No password: only the app's container can reach it, there is no open port.
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./postgres:/var/lib/postgresql
+    restart: always
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s

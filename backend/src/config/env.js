@@ -10,6 +10,7 @@ dotenv.config({
 
 const env = {
   nodeEnv: process.env.NODE_ENV,
+  host: process.env.HOST ?? "127.0.0.1",
   port: Number(process.env.PORT),
   corsOrigin: process.env.CORS_ORIGIN,
 
@@ -21,8 +22,11 @@ const env = {
     maxConnections: Number(process.env.DB_MAX_CONNECTIONS),
   },
 
+  // Only on the Raspberry Pi: the Tailscale account that may use the app.
+  tailscaleLogin: process.env.TAILSCALE_LOGIN,
+
   // There is no sign-in: everyone who reaches the API is this user, which is
-  // why it listens on this computer only (server.js).
+  // why it listens on this computer only, or asks for tailscaleLogin.
   user: { sub: process.env.LOCAL_USER_ID, email: process.env.LOCAL_USER_EMAIL },
 };
 

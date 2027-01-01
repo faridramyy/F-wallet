@@ -9,7 +9,11 @@ if (!env.user.sub || !env.user.email) {
   throw new Error("Set LOCAL_USER_ID and LOCAL_USER_EMAIL in backend/.env.");
 }
 
-const server = app.listen(env.port, "127.0.0.1", (listenError) => {
+if (env.host !== "127.0.0.1" && !env.tailscaleLogin) {
+  throw new Error("Set TAILSCALE_LOGIN: other computers could use the API.");
+}
+
+const server = app.listen(env.port, env.host, (listenError) => {
   if (listenError) throw listenError;
 
   console.log(

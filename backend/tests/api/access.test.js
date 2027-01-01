@@ -64,3 +64,37 @@ test("a body that isn't JSON answers 400, not 500", async () => {
 
   assert.equal(response.status, 400);
 });
+
+test("on the Raspberry Pi only one Tailscale account may use the API", async () => {
+  const { default: env } = await import("../../src/config/env.js");
+  const as = (login) => ["GET", "/accounts", undefined, login];
+
+  env.tailscaleLogin = "owner@example.com";
+  try {
+    await refused(403, /Tailscale account/, ...as({}));
+    await refused(
+      403,
+      /Tailscale account/,
+      ...as({ "Tailscale-User-Login": "guest@example.com" }),
+    );
+    await ok(...as({ "Tailscale-User-Login": "owner@example.com" }));
+  } finally {
+    env.tailscaleLogin = undefined;
+  }
+});
+
+test("the API does not open to other computers without a Tailscale account", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const { status, stderr } = spawnSync(
+    process.execPath,
+    [new URL("../../src/server.js", import.meta.url).pathname],
+    {
+      env: { ...process.env, HOST: "0.0.0.0", PORT: "0", TAILSCALE_LOGIN: "" },
+      encoding: "utf8",
+      timeout: 10_000,
+    },
+  );
+
+  assert.equal(status, 1);
+  assert.match(stderr, /Set TAILSCALE_LOGIN/);
+});

@@ -45,4 +45,7 @@ Not tested: how the pages look, dragging, and a real iPhone.
 2. Backend tests, with their own Postgres
 3. Frontend tests
 
+On `main`, when all three pass, a fourth part publishes the app for the
+[Raspberry Pi](raspberry-pi.md#updates).
+
 Before pushing, fix the formatting with `npm run format`.

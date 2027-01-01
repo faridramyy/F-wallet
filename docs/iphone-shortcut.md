@@ -2,11 +2,10 @@
 
 An iPhone automation can send each Apple Pay payment to the app.
 
-> **This does not work with the app as it runs now.** The API only accepts
-> requests from this computer, and an iPhone is another device. Tokens do work
-> for scripts on this computer.
+This needs the app on the [Raspberry Pi](raspberry-pi.md), and Tailscale turned
+on on the iPhone. With `npm run dev` the API only accepts requests from that
+computer, so only scripts there can use a token.
 
-Making it work again needs a safe way for the phone to reach this computer.
 Do not simply open the API to your network: it has no password, so everyone on
 the network could read and change your data.
 

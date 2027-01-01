@@ -1,4 +1,6 @@
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+// In the container there is no VITE_API_BASE_URL: the API has the same address.
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ?? `${window.location.origin}/api/v1`;
 
 const readJson = async (response) => {
   try {
