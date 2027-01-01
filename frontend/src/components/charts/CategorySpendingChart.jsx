@@ -1,12 +1,11 @@
 import { SectionCard } from "../common/SectionCard";
-import { formatCents, formatPercent } from "../../lib/formatters";
+import { RankedBars } from "./RankedBars";
+import { formatCents } from "../../lib/formatters";
 
-// Where this month's spending went: ranked bars, one hue, each row labeled
-// with its amount and share (so the figures are readable without hover).
+// Where this month's spending went.
 //   items: [{ id, name, cents }] largest first
 export function CategorySpendingChart({ items, monthLabel, currency }) {
   const total = items.reduce((sum, item) => sum + item.cents, 0);
-  const largest = items[0]?.cents ?? 0;
 
   return (
     <SectionCard
@@ -19,28 +18,7 @@ export function CategorySpendingChart({ items, monthLabel, currency }) {
           No expenses recorded in {monthLabel}.
         </p>
       ) : (
-        <ul className="space-y-4">
-          {items.map((item) => (
-            <li key={item.id}>
-              <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-                <span className="truncate font-medium">{item.name}</span>
-                <span className="shrink-0 tabular-nums">
-                  {formatCents(item.cents, currency)}
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    {formatPercent(item.cents / total)}
-                  </span>
-                </span>
-              </div>
-
-              <div className="h-2 w-full rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-chart-expense"
-                  style={{ width: `${(item.cents / largest) * 100}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <RankedBars items={items} total={total} currency={currency} />
       )}
 
       {items.length > 0 && (

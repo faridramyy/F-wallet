@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
   budgetAlerts,
+  compareToBudget,
   cumulativeDailySpending,
   getMonthBudget,
   lastMonths,
@@ -136,6 +137,43 @@ test("finds the budget of a month, without archived or income categories", () =>
     budget: null,
     totalCents: 0,
   });
+});
+
+test("compares a month with its budget, sub-categories under their parent", () => {
+  const [limit] = budget().allocations;
+  const june = budget({
+    allocations: [
+      limit,
+      { ...limit, category_id: "car", category_name: "Car" },
+      { ...limit, category_id: "zero", allocated_cents: "0" },
+    ],
+  });
+  const parent = limit.category_id;
+  const categories = [
+    { category_id: parent, parent_category_id: null },
+    { category_id: "dining", parent_category_id: parent },
+    { category_id: "cafe", parent_category_id: "dining" },
+    { category_id: "gifts", parent_category_id: null },
+  ];
+  const list = [
+    expense(3000),
+    expense(9000, { category_id: "cafe" }),
+    refund(1000, { category_id: "cafe" }),
+    expense(500, { category_id: "gifts" }),
+    expense(200, { category_id: null }),
+    expense(7777, { transaction_date: "2026-05-31" }),
+  ];
+
+  expect(compareToBudget([june], list, categories, 2026, 6)).toMatchObject({
+    rows: [
+      { name: "Food", spentCents: 11000, limitCents: 10000 },
+      { name: "Car", spentCents: 0, limitCents: 10000 },
+    ],
+    spentCents: 11700,
+    limitCents: 20000,
+    otherCents: 700,
+  });
+  expect(compareToBudget([june], list, categories, 2026, 4).rows).toEqual([]);
 });
 
 test("alerts start at 80% of a limit and count only the budget's month", () => {

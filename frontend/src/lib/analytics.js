@@ -290,6 +290,63 @@ export function getMonthBudgetUse(budgets, transactions, year, month) {
   };
 }
 
+// A month's spending against its budget (see getMonthBudget), most used first.
+// A category without a limit counts toward the closest parent that has one.
+//   rows: [{ id, name, spentCents, limitCents }]
+//   spentCents: all spending in the budget's dates
+//   otherCents: the part of it that belongs to none of the rows
+export function compareToBudget(
+  budgets,
+  transactions,
+  categories,
+  year,
+  month,
+) {
+  const { allocations, totalCents, spent, ...period } = getMonthBudgetUse(
+    budgets,
+    transactions,
+    year,
+    month,
+  );
+  const rows = new Map(
+    allocations
+      .filter((a) => Number(a.allocated_cents) > 0)
+      .map((a) => [
+        a.category_id,
+        {
+          id: a.category_id,
+          name: a.category_name,
+          spentCents: 0,
+          limitCents: Number(a.allocated_cents),
+        },
+      ]),
+  );
+  const parents = new Map(
+    categories.map((c) => [c.category_id, c.parent_category_id]),
+  );
+
+  for (const [categoryId, cents] of Object.entries(spent)) {
+    let id = categoryId;
+    while (id && !rows.has(id)) id = parents.get(id);
+    if (id) rows.get(id).spentCents += cents;
+  }
+
+  const list = [...rows.values()].sort(
+    (a, b) => b.spentCents / b.limitCents - a.spentCents / a.limitCents,
+  );
+  const spentCents = summarize(
+    inDateRange(transactions, period.from, period.to),
+  ).expense;
+
+  return {
+    ...period,
+    rows: list,
+    spentCents,
+    limitCents: totalCents,
+    otherCents: spentCents - list.reduce((sum, row) => sum + row.spentCents, 0),
+  };
+}
+
 // The transactions dated from `from` to `to` ("YYYY-MM-DD", both included).
 export const inDateRange = (transactions, from, to) =>
   transactions.filter(

@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import { choose, openApp } from "../helpers/app";
-import { account, category, transaction, visa } from "../helpers/data";
+import { account, budget, category, transaction, visa } from "../helpers/data";
 
 const item = transaction();
 const path = `/transactions/${item.transaction_id}`;
@@ -195,10 +195,18 @@ test("pauses a recurring transaction", async () => {
 
 test("opens a monthly report", async () => {
   const { user } = await openApp("/transactions", {
+    data: {
+      budgets: [budget({ start_date: "2026-05-01", end_date: "2026-05-31" })],
+    },
+    transactions: [
+      transaction({ amount_cents: 12000, transaction_date: "2026-05-10" }),
+    ],
     routes: {
       "GET /reports": { reports: [{ report_year: 2026, report_month: 5 }] },
       "GET /reports/2026/5": {
         report: {
+          year: 2026,
+          month: 5,
           income_cents: 500000,
           spending_cents: 120000,
           net_cents: 380000,
@@ -213,6 +221,9 @@ test("opens a monthly report", async () => {
   await user.click(await screen.findByRole("tab", { name: "Reports" }));
   await user.click(await screen.findByRole("button", { name: "May 2026" }));
   expect(await screen.findByText("$3,800.00")).toBeTruthy();
+  expect(screen.getByText("76% of income kept")).toBeTruthy();
+  expect(screen.getAllByText("$20.00 over")).toHaveLength(2);
+  expect(screen.getByRole("dialog").textContent).toContain("Food$1,200.00100%");
 });
 
 test("adds a recurring transaction, showing its dates first", async () => {

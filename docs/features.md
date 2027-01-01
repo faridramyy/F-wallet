@@ -19,7 +19,9 @@ Paused rules, and rules on an archived account or category, are not shown.
   added to the account on their date. If the app was closed on that date, they
   are added when it opens. A rule can be paused, and one coming
   transaction skipped. The form shows the next dates before you save.
-- **Reports**: one for every finished month, worked out when you open it.
+- **Reports**: one for every finished month, worked out when you open it. It
+  compares spending with the budget of that month. Spending in a category
+  without a limit counts toward its parent's limit.
 - **Deleted**: put a transaction back, or delete it for good.
 
 An expense can be refunded, in parts too, up to its amount. A refund lowers
