@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { NotificationContext } from "./contexts";
 import { toast, Toaster } from "sonner";
 
+import { useConnectionToast } from "@/hooks/useConnectionToast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,6 +16,7 @@ import {
 export function NotificationProvider({ children }) {
   const [confirmation, setConfirmation] = useState(null);
   const resolver = useRef(null);
+  useConnectionToast();
 
   const confirm = (options = {}) => {
     return new Promise((resolve) => {

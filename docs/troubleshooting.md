@@ -13,6 +13,16 @@ The page works but the API or the database does not.
 2. Run `npm run db:start`, then press "Try again".
 3. Open http://localhost:4010/api/v1/health/db to check the database.
 
+## "No internet connection" or "We couldn't open this page"
+
+The browser is offline. If only this app says so, look in the browser's dev
+tools: Network must be on "No throttling", not "Offline".
+
+## "Can't reach the server"
+
+The API does not answer. On this computer, check that `npm run dev` runs. For
+the app on the Raspberry Pi, check that Tailscale is on.
+
 ## "Page not found"
 
 The app has no page at this address. Press "Go to dashboard", or check the

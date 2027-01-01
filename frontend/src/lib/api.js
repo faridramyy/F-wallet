@@ -14,6 +14,12 @@ async function apiRequest(path, options) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers: options.body && { "Content-Type": "application/json" },
+  }).catch((cause) => {
+    // No answer at all; the browser only says "Failed to fetch".
+    throw new Error(
+      "Can't reach the server. Check your connection and try again.",
+      { cause },
+    );
   });
   const result = await readJson(response);
 

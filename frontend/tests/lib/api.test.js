@@ -32,3 +32,13 @@ test("an error page that isn't JSON still gives a readable error", async () => {
 
   await expect(api.delete("/x")).rejects.toThrow("An API request failed.");
 });
+
+test("no answer at all says to check the connection", async () => {
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("Failed to fetch");
+  });
+
+  await expect(api.get("/accounts")).rejects.toThrow(
+    "Can't reach the server. Check your connection and try again.",
+  );
+});

@@ -16,6 +16,7 @@ import { NotificationProvider } from "./components/providers/NotificationProvide
 import { AppDataProvider } from "./components/providers/AppDataProvider";
 import { useAppData } from "./components/providers/useAppData";
 import { useNotifications } from "./components/providers/useNotifications";
+import { PageErrorBoundary } from "./components/common/PageErrorBoundary";
 import { AddTransactionDialog } from "./components/transactions/AddTransactionDialog";
 import { Button } from "./components/ui/button";
 import { FullScreenMessage, Spinner } from "./components/ui/spinner";
@@ -167,45 +168,47 @@ function AppShell() {
           />
 
           <div className="mx-auto w-full max-w-400 p-5 pb-28 sm:p-8 sm:pb-28 md:pb-8 lg:p-10">
-            <Suspense
-              fallback={
-                <div className="flex justify-center py-24">
-                  <Spinner />
-                </div>
-              }
-            >
-              <Routes>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route
-                  path="/transactions"
-                  element={
-                    <TransactionsPage
-                      onEdit={(transaction) =>
-                        setTransactionDialog({ transaction })
-                      }
-                    />
-                  }
-                />
-                <Route path="/accounts" element={<AccountsPage />} />
-                <Route path="/categories" element={<CategoryPage />} />
-                <Route path="/groceries" element={<GroceriesPage />} />
-                <Route
-                  path="/settings"
-                  element={
-                    <SettingsPage
-                      settings={settings}
-                      onSaved={setSettings}
-                      onThemePreview={setThemePreview}
-                      onRetry={reload}
-                    />
-                  }
-                />
-                <Route
-                  path="/"
-                  element={<Navigate to="/dashboard" replace />}
-                />
-              </Routes>
-            </Suspense>
+            <PageErrorBoundary path={location.pathname}>
+              <Suspense
+                fallback={
+                  <div className="flex justify-center py-24">
+                    <Spinner />
+                  </div>
+                }
+              >
+                <Routes>
+                  <Route path="/dashboard" element={<DashboardPage />} />
+                  <Route
+                    path="/transactions"
+                    element={
+                      <TransactionsPage
+                        onEdit={(transaction) =>
+                          setTransactionDialog({ transaction })
+                        }
+                      />
+                    }
+                  />
+                  <Route path="/accounts" element={<AccountsPage />} />
+                  <Route path="/categories" element={<CategoryPage />} />
+                  <Route path="/groceries" element={<GroceriesPage />} />
+                  <Route
+                    path="/settings"
+                    element={
+                      <SettingsPage
+                        settings={settings}
+                        onSaved={setSettings}
+                        onThemePreview={setThemePreview}
+                        onRetry={reload}
+                      />
+                    }
+                  />
+                  <Route
+                    path="/"
+                    element={<Navigate to="/dashboard" replace />}
+                  />
+                </Routes>
+              </Suspense>
+            </PageErrorBoundary>
           </div>
         </main>
 

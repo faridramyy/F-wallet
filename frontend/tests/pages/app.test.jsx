@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -7,9 +8,11 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 import App from "@/App";
+import { PageErrorBoundary } from "@/components/common/PageErrorBoundary";
+import { NotificationProvider } from "@/components/providers/NotificationProvider";
 import { navigation } from "@/lib/navigation";
 import { fakeApi, openApp } from "../helpers/app";
 import { bootstrap, budget, transaction } from "../helpers/data";
@@ -80,6 +83,41 @@ test("a failed start offers to try again", async () => {
   works = true;
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("main")).toBeTruthy();
+});
+
+test("losing the connection shows a message until it is back", async () => {
+  await openApp("/dashboard");
+
+  fireEvent(window, new Event("offline"));
+  expect(await screen.findByText("No internet connection")).toBeTruthy();
+
+  fireEvent(window, new Event("online"));
+  expect(await screen.findByText("Back online")).toBeTruthy();
+  expect(screen.queryByText("No internet connection")).toBeNull();
+});
+
+test("a page that can't open says so, and other pages still do", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => vi.restoreAllMocks());
+  const Page = ({ works }) => {
+    if (!works) throw new TypeError("Failed to fetch module");
+    return <p>Works</p>;
+  };
+  const show = (path, works) => (
+    <NotificationProvider>
+      <PageErrorBoundary path={path}>
+        <Page works={works} />
+      </PageErrorBoundary>
+    </NotificationProvider>
+  );
+
+  const { rerender } = render(show("/accounts", true));
+  rerender(show("/transactions", false));
+  expect(await screen.findByText("We couldn't open this page")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+
+  rerender(show("/accounts", true));
+  expect(screen.getByText("Works")).toBeTruthy();
 });
 
 test("the bell counts budget alerts and reminders, and dismisses", async () => {

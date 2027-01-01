@@ -91,6 +91,12 @@ ones were dismissed.
 A recurring transaction also has its own reminder switch. It only works while
 "Recurring transaction reminders" is on in Settings.
 
+## No connection
+
+A message says "No internet connection" until the connection is back. Nothing
+can be saved before that. A page that could not be downloaded says so in a
+message and has a button to reload; the menu keeps working.
+
 ## Wrong addresses
 
 An address the app does not have shows "Page not found", with a button to the
