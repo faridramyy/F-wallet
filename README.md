@@ -90,9 +90,9 @@ limit.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/groceries.webp" alt="The best price of each product across stores" /><br />
-      <b>🛒 Grocery prices</b><br />
-      Which store is cheapest, compared per kilogram, litre or item, whatever
-      the package size.
+      <b>🛒 Groceries</b><br />
+      Which store is cheapest, whatever the package size. Tick a product on the
+      shopping list, and its price goes into the log.
     </td>
   </tr>
 </table>
@@ -105,9 +105,10 @@ described in [docs/features.md](docs/features.md).
 ### 📱 Designed for the phone first
 
 <p align="center">
-  <img src="docs/images/phone-dashboard.webp" alt="The dashboard on a phone" width="31%" />
-  <img src="docs/images/phone-categories.webp" alt="Budgets on a phone" width="31%" />
-  <img src="docs/images/phone-transactions.webp" alt="Transactions on a phone" width="31%" />
+  <img src="docs/images/phone-dashboard.webp" alt="The dashboard on a phone" width="24%" />
+  <img src="docs/images/phone-categories.webp" alt="Budgets on a phone" width="24%" />
+  <img src="docs/images/phone-transactions.webp" alt="Transactions on a phone" width="24%" />
+  <img src="docs/images/phone-groceries.webp" alt="The shopping list on a phone, with the best store for each product" width="24%" />
 </p>
 
 ## 🔧 How it works
