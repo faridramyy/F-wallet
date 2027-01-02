@@ -1,20 +1,10 @@
 import { query } from "../../database/db.js";
 import { ok } from "../../utils/respond.js";
+import { fetchActivity } from "./activity.service.js";
 
 // GET /api/v1/activity
 export const getActivity = async (req, res) => {
-  const { rows } = await query(
-    `
-      SELECT audit_log_id, entity_type, action, new_values, created_at
-      FROM f_wallet.audit_logs
-      WHERE user_id = $1
-      ORDER BY created_at DESC
-      LIMIT 100
-    `,
-    [req.user.sub],
-  );
-
-  ok(res, { activity: rows });
+  ok(res, { activity: await fetchActivity(req.user.sub) });
 };
 
 // DELETE /api/v1/activity

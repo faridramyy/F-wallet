@@ -54,7 +54,7 @@ test("a new token is shown once", async () => {
   });
 
   await user.click(await screen.findByRole("button", { name: "New token" }));
-  await user.type(await screen.findByLabelText("Name"), "iPhone");
+  expect((await screen.findByLabelText("Name")).value).toBe("iPhone Shortcut");
   await user.click(screen.getByRole("button", { name: "Create token" }));
 
   expect(await screen.findByText("Bearer fw_secretwxyz")).toBeTruthy();
@@ -66,7 +66,7 @@ test("a new token is shown once", async () => {
   // The example for scripts uses today's date in the user's timezone.
   expect(screen.getByText(/"transaction_date": "2026-06-15"/)).toBeTruthy();
   expect(sent("POST /api-tokens")).toEqual([
-    { token_name: "iPhone", expires_in_days: 90 },
+    { token_name: "iPhone Shortcut", expires_in_days: 90 },
   ]);
   await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() =>
@@ -114,4 +114,39 @@ test("shows and clears the activity log", async () => {
   await user.click(screen.getByRole("button", { name: "Clear" }));
   await user.click(await screen.findByRole("button", { name: "Clear log" }));
   expect(await screen.findByText("No changes yet.")).toBeTruthy();
+});
+
+test("the activity log says what changed, in which record", async () => {
+  await open({
+    "GET /activity": {
+      activity: [
+        {
+          audit_log_id: "a1",
+          action: "updated",
+          entity_type: "transaction",
+          new_values: {
+            name: null,
+            changed: ["amount_cents", "effective_date", "category_id"],
+            via_token: true,
+          },
+          token_name: "iPhone",
+          details: {
+            transaction_type: "expense",
+            description: null,
+            merchant: "Corner Cafe",
+            category_name: "Food",
+            account_name: "Visa",
+            date: "2026-06-12",
+          },
+          created_at: "2026-06-15T16:05:00Z",
+        },
+      ],
+    },
+  });
+
+  expect(await screen.findByText("Expense updated: Corner Cafe")).toBeTruthy();
+  expect(screen.getByText("Food · Visa · 2026-06-12")).toBeTruthy();
+  expect(screen.getByText("Changed: amount, category")).toBeTruthy();
+  expect(screen.getByText("API token: iPhone")).toBeTruthy();
+  expect(screen.getByText(/^2026-06-15 \d\d:05$/)).toBeTruthy();
 });

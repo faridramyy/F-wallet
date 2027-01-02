@@ -52,7 +52,8 @@ gives, so the same helper works inside and outside a database transaction.
 For example, adding a transaction (`POST /api/v1/transactions`):
 
 1. `app.js` refuses requests from other websites or other computers.
-2. `modules/activity` prepares to write the change to the activity log.
+2. `modules/activity` prepares to write the change to the activity log. For an
+   update it reads the record first, to see later which fields changed.
 3. `middleware/auth.js` decides who is asking. A request from the app is always
    the user in `backend/.env`. One with an API token is that token's owner.
 4. `middleware/validate.js` checks the request against `shared/validation.js`.

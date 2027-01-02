@@ -22,7 +22,7 @@ const EXPIRY_OPTIONS = [
 //   onSave(body) creates the token
 export function CreateTokenDialog({ onClose, onSave }) {
   const { form, bind, bindSelect, save, dialogProps } = useFormDialog({
-    initial: { name: "", expiry: "90" },
+    initial: { name: "iPhone Shortcut", expiry: "90" },
     noun: "token",
     idPrefix: "token_",
     onClose,
@@ -55,7 +55,8 @@ export function CreateTokenDialog({ onClose, onSave }) {
         <Input
           {...bind("name")}
           maxLength={LIMITS.name}
-          placeholder="iPhone Shortcut"
+          // Selected, so typing another name replaces it.
+          onFocus={(event) => event.target.select()}
           autoFocus
         />
       </Field>

@@ -1,5 +1,5 @@
 import { fromDateKey } from "./date-keys";
-import { inUserTimezone, writeDate } from "./date-settings";
+import { inUserTimezone, pad, writeDate } from "./date-settings";
 import { HIDDEN_AMOUNT, amountsHidden } from "./privacy";
 
 const LOCALE = "en-CA";
@@ -105,6 +105,12 @@ export const formatDateKey = (key) => writeDate(fromDateKey(key));
 // The day of an ISO timestamp, in the timezone and format from Settings.
 export function formatTimestamp(value) {
   return writeDate(inUserTimezone(new Date(value)));
+}
+
+// The same with the time: "2026-06-15 14:05".
+export function formatTimestampWithTime(value) {
+  const date = inUserTimezone(new Date(value));
+  return `${writeDate(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 // Safe BigInt-based dollar string to cents integer.

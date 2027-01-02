@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 
+import env from "../../config/env.js";
 import { query } from "../../database/db.js";
+import { changedFields, readRecord } from "./activity.service.js";
 
 // Records every successful change in audit_logs: what was changed and how. It
-// stores which fields were sent, never their values, so the log holds no
+// stores which fields changed, never their values, so the log holds no
 // amounts or notes.
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -35,7 +37,7 @@ const NAME_KEYS = {
 
 // Reads the change from the request, e.g. DELETE /accounts/<id>/permanent.
 // Returns null for requests that are not logged (reordering, reminders...).
-export const describeChange = (method, path, userId, data = {}) => {
+export const describeChange = (method, path, userId, data = {}, body = {}) => {
   const parts = path.split("/").filter(Boolean);
   if (parts[0] === "groceries") parts.shift();
 
@@ -64,6 +66,9 @@ export const describeChange = (method, path, userId, data = {}) => {
     } else if (entityType === "API token") action = "revoked";
     else action = ARCHIVED_BY_DELETE.has(entityType) ? "archived" : "deleted";
   }
+  if (last === "status") {
+    action = body.status === "paused" ? "paused" : "resumed";
+  }
   if (parts[1] === "upcoming") action = "skipped";
 
   return {
@@ -77,8 +82,26 @@ export const describeChange = (method, path, userId, data = {}) => {
   };
 };
 
-const save = async (req, change) => {
+// The record before an update. Runs before auth.js, which makes every such
+// request the user in env. A problem here must not stop the request.
+const readBefore = async (method, path) => {
+  const userId = env.user.sub;
+  const change =
+    ["PUT", "PATCH"].includes(method) && describeChange(method, path, userId);
+  if (!change) return null;
+
+  try {
+    return await readRecord(change.entityType, change.entityId, userId);
+  } catch (error) {
+    console.error("[activity] Could not read the record:", error.message);
+    return null;
+  }
+};
+
+const save = async (req, change, before) => {
   const userId = req.user.sub;
+  const after =
+    before && (await readRecord(change.entityType, change.entityId, userId));
 
   if (change.action === "deleted permanently") {
     await query(
@@ -102,17 +125,19 @@ const save = async (req, change) => {
       change.action,
       JSON.stringify({
         name: change.name,
-        fields: Object.keys(req.body ?? {}),
+        changed: changedFields(before, after),
         via_token: Boolean(req.user.apiTokenId),
+        token_id: req.user.apiTokenId,
       }),
     ],
   );
 };
 
-const recordActivity = (req, res, next) => {
+const recordActivity = async (req, res, next) => {
   if (req.method === "GET") return next();
 
   const { method, path } = req;
+  const before = await readBefore(method, path);
   const sendJson = res.json.bind(res);
 
   // Saved before the response is sent, so the log is complete once it arrives.
@@ -120,11 +145,11 @@ const recordActivity = (req, res, next) => {
     const change =
       res.statusCode < 400 &&
       req.user &&
-      describeChange(method, path, req.user.sub, body?.data);
+      describeChange(method, path, req.user.sub, body?.data, req.body);
 
     if (!change) return sendJson(body);
 
-    save(req, change)
+    save(req, change, before)
       .catch((error) =>
         console.error("[activity] Could not save change:", error.message),
       )

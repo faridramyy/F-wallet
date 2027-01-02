@@ -83,8 +83,9 @@ keeps its old ones. Deleting it for good deletes its prices too.
 Currency, timezone, date format, theme, which notifications to get, how many
 days ahead recurring transactions are created, API tokens and the activity log.
 
-The activity log says what was changed and when. It never holds amounts or
-notes, and can be cleared.
+The activity log says what was changed and when: which record, which of its
+fields, and the API token if one was used. It never holds amounts or notes, and
+can be cleared.
 
 ## Hiding amounts
 
