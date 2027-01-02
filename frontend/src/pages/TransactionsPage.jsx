@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { FileText, List, Repeat, Trash2 } from "lucide-react";
 
 import { Button } from "../components/ui/button";
+import { PageToolbar } from "../components/common/PageToolbar";
 import { SectionCard } from "../components/common/SectionCard";
 import { TransactionFilters } from "../components/transactions/TransactionFilters";
 import { TransactionList } from "../components/transactions/TransactionList";
@@ -33,12 +34,15 @@ export function TransactionsPage({ onEdit }) {
 
   return (
     <div className="space-y-6">
-      <TabBar
-        aria-label="Transactions view"
-        value={tab}
-        onValueChange={setTab}
-        items={TABS}
-      />
+      <PageToolbar>
+        <TabBar
+          variant="page"
+          aria-label="Transactions view"
+          value={tab}
+          onValueChange={setTab}
+          items={TABS}
+        />
+      </PageToolbar>
 
       {tab === "history" && <History onEdit={onEdit} />}
       {tab === "recurring" && <RecurringTab />}

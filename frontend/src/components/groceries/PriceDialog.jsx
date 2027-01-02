@@ -2,18 +2,17 @@ import { todayKey } from "../../lib/date-keys";
 import { CheckboxField } from "../common/CheckboxField";
 import { FormDialog } from "../common/FormDialog";
 import { NotesField } from "../common/NotesField";
+import { PriceFields } from "./PriceFields";
 import { Field } from "../ui/field";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";
 import { useNotifications } from "../providers/useNotifications";
 import { useFormDialog } from "../../hooks/useFormDialog";
-import { centsToInput, dollarsToCents } from "../../lib/formatters";
+import { centsToInput } from "../../lib/formatters";
 import {
   defaultUnitForKind,
-  formatUnitPrice,
   getPackageUnit,
-  unitPriceCents,
-  unitsForKind,
+  priceFromForm,
 } from "../../lib/groceries";
 import { priceBody } from "../../lib/validation";
 
@@ -76,10 +75,6 @@ export function PriceDialog({
   );
 
   const product = products.find((p) => p.product_id === form.product_id);
-  const unitOptions = unitsForKind(product?.unit_kind ?? "count").map(
-    (unit) => ({ value: unit.value, label: unit.label }),
-  );
-
   // A new product may be measured differently: keep the unit only if it
   // still fits.
   function handleProductChange(productId) {
@@ -94,36 +89,18 @@ export function PriceDialog({
     });
   }
 
-  const priceCents = dollarsToCents(form.price);
-  const quantity = Number(form.package_quantity);
-  const preview =
-    product && priceCents > 0 && quantity > 0
-      ? formatUnitPrice(
-          unitPriceCents({
-            price_cents: priceCents,
-            package_quantity: quantity,
-            package_unit: form.package_unit,
-          }),
-          product.unit_kind,
-          currency,
-        )
-      : null;
-
   function handleSubmit(event) {
     event.preventDefault();
-
-    if (priceCents === null) return toast.error("Enter a valid price.");
 
     const body = {
       product_id: form.product_id,
       store_id: form.store_id,
-      price_cents: priceCents,
-      package_quantity: quantity,
-      package_unit: form.package_unit,
-      is_sale: form.is_sale,
+      ...priceFromForm(form),
       observed_on: form.observed_on,
       notes: form.notes.trim() || null,
     };
+
+    if (body.price_cents === null) return toast.error("Enter a valid price.");
 
     return save({
       schema: priceBody.create,
@@ -168,43 +145,13 @@ export function PriceDialog({
         />
       </Field>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Price" htmlFor="price_price">
-          <Input
-            {...bind("price")}
-            type="number"
-            min="0.01"
-            step="0.01"
-            inputMode="decimal"
-            placeholder="4.99"
-          />
-        </Field>
-
-        <Field label="Package size" htmlFor="price_package_quantity">
-          <Input
-            {...bind("package_quantity")}
-            type="number"
-            min="0.001"
-            step="any"
-            inputMode="decimal"
-            placeholder="1"
-          />
-        </Field>
-
-        <Field label="Unit" htmlFor="price_package_unit">
-          <Select
-            {...bindSelect("package_unit")}
-            options={unitOptions}
-            disabled={!product}
-          />
-        </Field>
-      </div>
-
-      {preview && (
-        <p className="-mt-2 text-xs text-muted-foreground">
-          That's <span className="font-medium text-foreground">{preview}</span>
-        </p>
-      )}
+      <PriceFields
+        form={form}
+        bind={bind}
+        bindSelect={bindSelect}
+        product={product}
+        currency={currency}
+      />
 
       <Field label="Date" htmlFor="price_observed_on">
         <Input {...bind("observed_on")} type="date" max={todayKey()} />

@@ -370,6 +370,18 @@ export const priceBody = bodies(
   "price",
 );
 
+// A product on the shopping list. price_id is the price logged when ticking it.
+export const groceryListBody = z
+  .object({
+    is_checked: z.boolean(),
+    price_id: id("Choose a price").nullable().optional(),
+  })
+  .strict()
+  .refine((data) => data.is_checked || !data.price_id, {
+    path: ["price_id"],
+    message: "Only a ticked product has a price",
+  });
+
 // -------------------------------------------------- settings and API tokens
 
 const isTimezone = (value) => {

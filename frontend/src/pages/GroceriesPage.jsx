@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  ListChecks,
   Plus,
   Receipt,
   Search,
@@ -13,6 +14,7 @@ import { Input } from "../components/ui/input";
 import { TabBar } from "../components/ui/tab-bar";
 import { CountLabel, PageToolbar } from "../components/common/PageToolbar";
 import { BestPriceList } from "../components/groceries/BestPriceList";
+import { GroceryList } from "../components/groceries/GroceryList";
 import { PriceLog } from "../components/groceries/PriceLog";
 import { ManageList } from "../components/groceries/ManageList";
 import { PriceDialog } from "../components/groceries/PriceDialog";
@@ -27,12 +29,17 @@ export function GroceriesPage() {
   const { toast } = useNotifications();
   // Loaded once at startup (see AppDataProvider); no fetching in this page.
   const { currency, groceries } = useAppData();
-  const { stores, products, prices } = groceries;
+  const { stores, products, prices, list } = groceries;
 
-  const [activeTab, setActiveTab] = useState("best");
+  // Opens on the list while there is something to buy.
+  const [activeTab, setActiveTab] = useState(() =>
+    list.some((item) => !item.is_checked) ? "list" : "best",
+  );
   const [search, setSearch] = useState("");
   // null = closed, { item? , defaults? } = open
   const [priceDialog, setPriceDialog] = useState(null);
+  // null = closed, { item? } = open; { name, forList: true } also puts the new
+  // product on the list
   const [productDialog, setProductDialog] = useState(null);
   const [storeDialog, setStoreDialog] = useState(null);
 
@@ -55,6 +62,13 @@ export function GroceriesPage() {
   const activeProducts = products.filter((p) => !p.is_archived);
   const activeStores = stores.filter((s) => !s.is_archived);
 
+  // An archived product leaves the list until it is restored.
+  const listItems = list.filter(
+    (item) => !productById.get(item.product_id)?.is_archived,
+  );
+
+  const toBuy = listItems.filter((item) => !item.is_checked).length;
+
   const visibleProducts = activeProducts.filter((p) =>
     matches(p.product_name, p.brand),
   );
@@ -72,6 +86,7 @@ export function GroceriesPage() {
     stores: storeActions,
     savePrice,
     deletePrice,
+    list: listActions,
   } = useGroceryActions();
 
   function openLogPrice(defaults = {}) {
@@ -82,6 +97,11 @@ export function GroceriesPage() {
       return toast.error("Add a store first.");
     }
     setPriceDialog({ defaults });
+  }
+
+  async function handleSaveProduct(body) {
+    const product = await productActions.save(productDialog.item, body);
+    if (productDialog.forList) listActions.add(product);
   }
 
   const handleDeletePrice = (price) =>
@@ -123,15 +143,20 @@ export function GroceriesPage() {
           aria-label="Groceries view"
           value={activeTab}
           onValueChange={setActiveTab}
-          className="lg:w-auto"
+          variant="page"
           items={[
+            {
+              value: "list",
+              icon: ListChecks,
+              label: <CountLabel label="List" count={toBuy} />,
+            },
             {
               value: "best",
               icon: TrendingDown,
               label: (
                 <>
-                  <span className="sm:hidden">Best</span>
-                  <span className="max-sm:hidden">Best prices</span>
+                  <span className="xl:hidden">Best</span>
+                  <span className="max-xl:hidden">Best prices</span>
                 </>
               ),
             },
@@ -156,7 +181,7 @@ export function GroceriesPage() {
         />
 
         {showSearch && (
-          <div className="relative lg:w-64">
+          <div className="relative min-w-0 lg:max-w-64 lg:flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -168,6 +193,21 @@ export function GroceriesPage() {
           </div>
         )}
       </PageToolbar>
+
+      {activeTab === "list" && (
+        <GroceryList
+          items={listItems}
+          products={activeProducts}
+          productById={productById}
+          prices={prices}
+          stores={activeStores}
+          storeName={storeName}
+          currency={currency}
+          actions={listActions}
+          onCreateProduct={(name) => setProductDialog({ name, forList: true })}
+          onCreateStore={() => setStoreDialog({})}
+        />
+      )}
 
       {activeTab === "best" && (
         <BestPriceList
@@ -253,8 +293,9 @@ export function GroceriesPage() {
       {productDialog && (
         <ProductDialog
           product={productDialog.item}
+          name={productDialog.name}
           onClose={() => setProductDialog(null)}
-          onSave={(body) => productActions.save(productDialog.item, body)}
+          onSave={handleSaveProduct}
         />
       )}
 

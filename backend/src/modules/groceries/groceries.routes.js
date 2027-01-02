@@ -18,6 +18,11 @@ import {
   restoreProduct,
   updateProduct,
 } from "./products.controller.js";
+import {
+  clearCheckedItems,
+  removeListItem,
+  saveListItem,
+} from "./list.controller.js";
 import { createPrice, deletePrice, updatePrice } from "./prices.controller.js";
 
 import {
@@ -30,6 +35,8 @@ import {
   createPriceSchema,
   updatePriceSchema,
   priceIdSchema,
+  saveListItemSchema,
+  listItemIdSchema,
 } from "./groceries.schema.js";
 
 const router = Router();
@@ -75,5 +82,10 @@ router.delete(
 router.post("/prices", validate(createPriceSchema), createPrice);
 router.patch("/prices/:priceId", validate(updatePriceSchema), updatePrice);
 router.delete("/prices/:priceId", validate(priceIdSchema), deletePrice);
+
+// Register /checked BEFORE /:productId.
+router.delete("/list/checked", clearCheckedItems);
+router.put("/list/:productId", validate(saveListItemSchema), saveListItem);
+router.delete("/list/:productId", validate(listItemIdSchema), removeListItem);
 
 export default router;

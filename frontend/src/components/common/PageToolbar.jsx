@@ -3,8 +3,8 @@
 // screens.
 export function PageToolbar({ children, actions }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-2 text-card-foreground lg:flex-row lg:items-center">
-      <div className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-row lg:items-center">
+    <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-2 text-card-foreground lg:flex-row lg:items-center lg:gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:flex-row lg:items-center lg:gap-2">
         {children}
       </div>
 
@@ -18,14 +18,17 @@ export function PageToolbar({ children, actions }) {
   );
 }
 
-// A muted count after a tab label: "Expenses 12".
+// A muted count after a tab label: "Expenses 12". Left out when it is 0, and on
+// narrower screens, where the tabs need the room.
 export function CountLabel({ label, count }) {
   return (
     <>
       {label}
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {count}
-      </span>
+      {count > 0 && (
+        <span className="text-xs text-muted-foreground tabular-nums max-xl:hidden">
+          {count}
+        </span>
+      )}
     </>
   );
 }

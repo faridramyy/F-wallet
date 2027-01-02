@@ -38,6 +38,13 @@ const priceColumns = `
   updated_at
 `;
 
+export const listColumns = `
+  product_id,
+  is_checked,
+  price_id,
+  created_at
+`;
+
 // The three kinds of record: where each is stored and what it is called.
 export const STORE = {
   table: "grocery_stores",
@@ -80,10 +87,10 @@ export const findRecord = async (kind, userId, id) => {
 // Shared by GET /api/v1/groceries and GET /api/v1/bootstrap.
 //
 // Everything the Groceries page needs: stores, products (active and
-// archived, so old prices still have a name) and the whole price log, newest
-// first. The client works out unit and best prices.
+// archived, so old prices still have a name), the whole price log, newest
+// first, and the shopping list. The client works out unit and best prices.
 export const fetchGroceries = async (userId) => {
-  const [stores, products, prices] = await Promise.all([
+  const [stores, products, prices, list] = await Promise.all([
     query(
       `
         SELECT ${storeColumns}
@@ -111,11 +118,21 @@ export const fetchGroceries = async (userId) => {
         `,
       [userId],
     ),
+    query(
+      `
+        SELECT ${listColumns}
+          FROM f_wallet.grocery_list_items
+          WHERE user_id = $1
+          ORDER BY created_at ASC
+        `,
+      [userId],
+    ),
   ]);
 
   return {
     stores: stores.rows,
     products: products.rows,
     prices: prices.rows,
+    list: list.rows,
   };
 };

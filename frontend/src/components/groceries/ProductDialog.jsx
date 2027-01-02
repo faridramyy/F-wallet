@@ -15,10 +15,11 @@ const KIND_OPTIONS = UNIT_KINDS.map((kind) => ({
 
 // Render it only while it should be open.
 //   product: the one to edit; omit to create one
-export function ProductDialog({ product, onClose, onSave }) {
+//   name: what a new product starts with
+export function ProductDialog({ product, name = "", onClose, onSave }) {
   const { form, bind, bindSelect, save, dialogProps } = useFormDialog({
     initial: {
-      product_name: product?.product_name ?? "",
+      product_name: product?.product_name ?? name,
       brand: product?.brand ?? "",
       unit_kind: product?.unit_kind ?? "count",
       notes: product?.notes ?? "",

@@ -134,7 +134,8 @@ export function CategoriesTab({ section, onSectionChange }) {
           aria-label="Categories to show"
           value={view}
           onValueChange={setView}
-          className="w-full sm:w-auto"
+          variant="page"
+          className="max-lg:w-full"
           items={[
             {
               value: "expense",

@@ -16,23 +16,24 @@ folder while Postgres is running: the copy can be damaged. Use backups instead.
 
 ## Tables
 
-| Table                                                  | One row is                                                     |
-| ------------------------------------------------------ | -------------------------------------------------------------- |
-| `users`, `user_settings`                               | The user, and their currency, dates, theme and notifications   |
-| `accounts`                                             | A bank account, card or cash                                   |
-| `categories`                                           | A category; `parent_category_id` makes it a sub-category       |
-| `transactions`                                         | An income, expense, transfer or refund                         |
-| `transaction_entries`                                  | What a transaction adds to or takes from one account           |
-| `transfer_groups`                                      | The two accounts of a transfer                                 |
-| `recurring_rules`                                      | A transaction that repeats                                     |
-| `reminders`                                            | A notification under the bell                                  |
-| `budgets`, `budget_categories`                         | A budget, and its limit for each category                      |
-| `monthly_reports`                                      | A finished month that has a report                             |
-| `grocery_stores`, `grocery_products`, `grocery_prices` | Stores, products, and prices seen                              |
-| `api_tokens`                                           | A token for scripts; only a hash of it is kept                 |
-| `api_idempotency_keys`                                 | A saved answer, so a repeated token request adds nothing twice |
-| `audit_logs`                                           | A line of the activity log: which fields changed, never values |
-| `schema_migrations`                                    | A database change that has been applied                        |
+| Table                                                  | One row is                                                              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `users`, `user_settings`                               | The user, and their currency, dates, theme and notifications            |
+| `accounts`                                             | A bank account, card or cash                                            |
+| `categories`                                           | A category; `parent_category_id` makes it a sub-category                |
+| `transactions`                                         | An income, expense, transfer or refund                                  |
+| `transaction_entries`                                  | What a transaction adds to or takes from one account                    |
+| `transfer_groups`                                      | The two accounts of a transfer                                          |
+| `recurring_rules`                                      | A transaction that repeats                                              |
+| `reminders`                                            | A notification under the bell                                           |
+| `budgets`, `budget_categories`                         | A budget, and its limit for each category                               |
+| `monthly_reports`                                      | A finished month that has a report                                      |
+| `grocery_stores`, `grocery_products`, `grocery_prices` | Stores, products, and prices seen                                       |
+| `grocery_list_items`                                   | A product on the shopping list, and the price logged when it was ticked |
+| `api_tokens`                                           | A token for scripts; only a hash of it is kept                          |
+| `api_idempotency_keys`                                 | A saved answer, so a repeated token request adds nothing twice          |
+| `audit_logs`                                           | A line of the activity log: which fields changed, never values          |
+| `schema_migrations`                                    | A database change that has been applied                                 |
 
 ## How money is stored
 
@@ -78,11 +79,11 @@ pg_restore -h 127.0.0.1 -p 5498 -U postgres -d postgres --clean --if-exists --no
 
 ## Changing the structure
 
-The whole structure is in one file,
-`backend/src/database/migrations/001_initial_schema.sql`. Databases that exist
-already have it, so editing it changes nothing for them. For a change:
+The structure is in `backend/src/database/migrations`: `001_initial_schema.sql`
+has the first one, and every later file a change to it. Databases that exist
+already ran them, so editing one changes nothing for them. For a change:
 
-1. Add a file with the next number, such as `002_add_account_color.sql`.
+1. Add a file with the next number, such as `003_add_account_color.sql`.
 2. Run `npm run db:backup`, then `npm run migrate`.
 
 Each file runs once; `schema_migrations` remembers which. If a statement fails,

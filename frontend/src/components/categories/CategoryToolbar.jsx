@@ -23,7 +23,7 @@ export function CategoryToolbar({
         value={section}
         onValueChange={onSectionChange}
         items={SECTIONS}
-        className="lg:w-72"
+        variant="page"
       />
 
       <ToolbarDivider />

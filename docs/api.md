@@ -84,14 +84,17 @@ Every change answers with the whole new schedule.
 
 ## Groceries
 
-| Request                        | Does                        |
-| ------------------------------ | --------------------------- |
-| `GET /groceries`               | Stores, products and prices |
-| `POST /groceries/stores`       | Adds a store                |
-| `POST /groceries/products`     | Adds a product              |
-| `POST /groceries/prices`       | Adds a price                |
-| `PATCH /groceries/prices/:id`  | Changes a price             |
-| `DELETE /groceries/prices/:id` | Deletes a price for good    |
+| Request                             | Does                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /groceries`                    | Stores, products, prices and the shopping list                                                         |
+| `POST /groceries/stores`            | Adds a store                                                                                           |
+| `POST /groceries/products`          | Adds a product                                                                                         |
+| `POST /groceries/prices`            | Adds a price                                                                                           |
+| `PATCH /groceries/prices/:id`       | Changes a price                                                                                        |
+| `DELETE /groceries/prices/:id`      | Deletes a price for good                                                                               |
+| `PUT /groceries/list/:productId`    | Puts a product on the list, or ticks it: `is_checked`, and optionally the `price_id` it was bought for |
+| `DELETE /groceries/list/:productId` | Takes it off the list                                                                                  |
+| `DELETE /groceries/list/checked`    | Takes every ticked product off the list                                                                |
 
 Stores and products also have `PATCH /:id`, `DELETE /:id` (archive),
 `POST /:id/restore` and `DELETE /:id/permanent`.

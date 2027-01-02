@@ -107,7 +107,7 @@ export const bootstrap = (fields = {}) => ({
   categories: [category()],
   archived_categories: [],
   budgets: [],
-  groceries: { stores: [], products: [], prices: [] },
+  groceries: { stores: [], products: [], prices: [], list: [] },
   recurring: { rules: [], upcoming: [] },
   reminders: [],
   posted: 0,

@@ -13,8 +13,20 @@ const variants = {
   },
 };
 
+// The bar at the top of a page, in a PageToolbar: "segmented", with the icon
+// above the label on phones, like the main menu. Medium screens have no room
+// for the icons beside the toolbar's other controls.
+variants.page = {
+  list: cn(variants.segmented.list, "lg:shrink-0"),
+  tab: cn(
+    variants.segmented.tab,
+    "max-sm:flex-col max-sm:gap-1 max-sm:px-1 max-sm:text-xs xl:min-w-32",
+  ),
+  icon: "lg:max-xl:hidden",
+};
+
 // items: [{ value, label, icon? }]
-// variant: "segmented" (default) or "pill"
+// variant: "segmented" (default), "pill" or "page"
 function TabBar({
   value,
   onValueChange,
@@ -42,10 +54,13 @@ function TabBar({
           {Icon && (
             // Phones: drop icons when 3+ tabs share the row.
             <Icon
-              className={cn("size-4", items.length > 2 && "max-sm:hidden")}
+              className={cn(
+                "size-4 shrink-0",
+                styles.icon ?? (items.length > 2 && "max-sm:hidden"),
+              )}
             />
           )}
-          {label}
+          <span className="inline-flex items-center gap-2">{label}</span>
         </button>
       ))}
     </div>

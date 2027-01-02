@@ -62,6 +62,15 @@ of the whole period. What is left does not carry over to the next month.
 
 ## Groceries
 
+The **list** is what you still have to buy. Type a product to add it; a new one
+is made on the spot. In the store, tick a product and enter its price: the
+store and package of last time are already filled in, and the price goes into
+the log. The price can also be skipped. Ticked products wait under "In the
+cart" until you clear it, and ticking one by mistake is undone by pressing it
+again; its price then stays in the log. Above the list you see which store has
+the best price for most of it. The page opens on the list while there is
+something to buy.
+
 Record what a product costs in each store. Prices are compared per kilogram,
 litre or item, so different package sizes can be compared. Sale prices are
 compared separately from regular ones.

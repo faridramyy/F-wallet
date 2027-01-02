@@ -124,3 +124,67 @@ for (const kind of ["store", "product"]) {
     assert.equal(left[`${kind}s`].length, 0);
   });
 }
+
+test("the list holds a product once, with the price it was ticked with", async () => {
+  const store = await newStore();
+  const product = await newProduct();
+  const other = await newProduct({ product_name: "Eggs", unit_kind: "count" });
+  const { price } = await ok(
+    "POST",
+    "/groceries/prices",
+    priceBody(product, store),
+  );
+  const path = `/groceries/list/${product.product_id}`;
+  const list = async () => (await ok("GET", "/groceries")).list;
+
+  await ok("PUT", path, { is_checked: false });
+  await ok("PUT", path, { is_checked: true, price_id: price.price_id });
+  await ok("PUT", `/groceries/list/${other.product_id}`, { is_checked: false });
+  assert.deepEqual(
+    (await list()).map((item) => [item.is_checked, item.price_id]),
+    [
+      [true, price.price_id],
+      [false, null],
+    ],
+  );
+
+  // Another product's price, and a price without a tick.
+  await refused(
+    404,
+    /no such price/,
+    "PUT",
+    `/groceries/list/${other.product_id}`,
+    { is_checked: true, price_id: price.price_id },
+  );
+  await refused(400, null, "PUT", path, {
+    is_checked: false,
+    price_id: price.price_id,
+  });
+
+  // Deleting the price keeps the product ticked.
+  await ok("DELETE", `/groceries/prices/${price.price_id}`);
+  assert.equal((await list())[0].is_checked, true);
+  assert.equal((await list())[0].price_id, null);
+
+  await ok("DELETE", "/groceries/list/checked");
+  assert.deepEqual(
+    (await list()).map((item) => item.product_id),
+    [other.product_id],
+  );
+  await ok("DELETE", `/groceries/list/${other.product_id}`);
+  assert.equal((await list()).length, 0);
+});
+
+test("an archived product can't be listed; deleting it takes it off", async () => {
+  const product = await newProduct();
+  const path = `/groceries/products/${product.product_id}`;
+  const listPath = `/groceries/list/${product.product_id}`;
+
+  await ok("PUT", listPath, { is_checked: false });
+  await ok("DELETE", path);
+  await refused(404, /Product not found/, "PUT", listPath, {
+    is_checked: false,
+  });
+  await ok("DELETE", `${path}/permanent`);
+  assert.equal((await ok("GET", "/groceries")).list.length, 0);
+});

@@ -106,7 +106,7 @@ export function AccountsPage() {
           aria-label="Accounts to show"
           value={activeTab}
           onValueChange={setActiveTab}
-          className="lg:w-72"
+          variant="page"
           items={[
             {
               value: "active",

@@ -4,6 +4,7 @@ import { useAppData } from "../components/providers/useAppData";
 import { api } from "../lib/api";
 import { removeById, replaceById } from "../lib/collections";
 import { formatCents } from "../lib/formatters";
+import { sameDayPrice } from "../lib/groceries";
 
 // Newest first, the order the API returns.
 const sortPrices = (list) =>
@@ -15,10 +16,11 @@ const sortPrices = (list) =>
 
 const byName = (key) => (a, b) => a[key].localeCompare(b[key]);
 
-// Everything that changes the grocery data: products, stores and prices.
+// Everything that changes the grocery data: products, stores, prices and
+// the shopping list.
 export function useGroceryActions() {
   const run = useAction();
-  const { currency, setGroceries } = useAppData();
+  const { currency, groceries, setGroceries } = useAppData();
 
   // Replaces one list inside the loaded data.
   const update = (key, change) =>
@@ -50,6 +52,8 @@ export function useGroceryActions() {
       onDeleted: (id) => {
         update(key, (list) => removeById(list, idKey, id));
         update("prices", (list) => removeById(list, idKey, id));
+        // Only a product has one.
+        update("list", (list) => list.filter((item) => item[idKey] !== id));
       },
     };
   };
@@ -69,6 +73,7 @@ export function useGroceryActions() {
           : [data.price, ...list],
       ),
     );
+    return data.price;
   }
 
   const deletePrice = (price, { product, store }) =>
@@ -91,5 +96,66 @@ export function useGroceryActions() {
       },
     );
 
-  return { products, stores, savePrice, deletePrice };
+  // Puts a product on the list, or ticks or unticks it there.
+  async function saveListItem(product, body) {
+    const { data } = await api.put(
+      `/groceries/list/${product.product_id}`,
+      body,
+    );
+    update("list", (list) =>
+      list.some((item) => item.product_id === product.product_id)
+        ? replaceById(list, "product_id", data.item)
+        : [...list, data.item],
+    );
+  }
+
+  const list = {
+    add: (product) =>
+      run(() => saveListItem(product, { is_checked: false }), {
+        failure: "Unable to add it to the list.",
+      }),
+
+    tick: (product) =>
+      run(() => saveListItem(product, { is_checked: true }), {
+        failure: "Unable to tick it.",
+      }),
+
+    // The form shows what went wrong, so errors are passed on. Trying again is
+    // safe: a price that was already logged is changed, not added.
+    async logAndTick(product, body) {
+      const price = await savePrice(sameDayPrice(groceries.prices, body), body);
+      await saveListItem(product, {
+        is_checked: true,
+        price_id: price.price_id,
+      });
+    },
+
+    // Its price stays in the log.
+    untick: (product) =>
+      run(() => saveListItem(product, { is_checked: false }), {
+        failure: "Unable to put it back on the list.",
+      }),
+
+    remove: (product) =>
+      run(
+        async () => {
+          await api.delete(`/groceries/list/${product.product_id}`);
+          update("list", (items) =>
+            removeById(items, "product_id", product.product_id),
+          );
+        },
+        { failure: "Unable to remove it from the list." },
+      ),
+
+    clearTicked: () =>
+      run(
+        async () => {
+          await api.delete("/groceries/list/checked");
+          update("list", (items) => items.filter((item) => !item.is_checked));
+        },
+        { failure: "Unable to clear the cart." },
+      ),
+  };
+
+  return { products, stores, savePrice, deletePrice, list };
 }

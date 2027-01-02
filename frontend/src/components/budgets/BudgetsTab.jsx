@@ -105,7 +105,7 @@ export function BudgetsTab({ section, onSectionChange }) {
         <div
           role="group"
           aria-label="Budget year"
-          className="flex items-center rounded-lg bg-muted p-1"
+          className="flex items-center justify-between rounded-lg bg-muted p-1 max-lg:flex-1"
         >
           <IconButton
             icon={ChevronLeft}

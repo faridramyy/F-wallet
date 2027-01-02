@@ -1,11 +1,17 @@
 import { z } from "zod";
 
 import {
+  groceryListBody,
   priceBody,
   productBody,
   storeBody,
 } from "../../../../shared/validation.js";
 import { idParam } from "../../utils/schema.js";
+
+export const listItemIdSchema = z.object({ params: idParam("productId") });
+export const saveListItemSchema = listItemIdSchema.extend({
+  body: groceryListBody,
+});
 
 // The schemas for adding, changing and addressing one kind of record.
 const schemas = (body, param) => {

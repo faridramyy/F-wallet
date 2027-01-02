@@ -4,7 +4,7 @@
 // compared per kg, per L or per item, so a 4 L jug and a 2 L carton of the
 // same milk can be compared directly.
 
-import { formatCents } from "./formatters";
+import { dollarsToCents, formatCents } from "./formatters";
 import { PACKAGE_UNITS as UNIT_VALUES, unitKindOf } from "./validation";
 
 export const UNIT_KINDS = [
@@ -55,6 +55,15 @@ export function unitPriceCents(price) {
 
   return Number(price.price_cents) / (quantity * unit.toBase);
 }
+
+// The part of a price's request body that PriceFields fills in. price_cents is
+// null when the text is not an amount.
+export const priceFromForm = (form) => ({
+  price_cents: dollarsToCents(form.price),
+  package_quantity: Number(form.package_quantity),
+  package_unit: form.package_unit,
+  is_sale: form.is_sale,
+});
 
 // "$4.99 /kg"
 export const formatUnitPrice = (cents, kind, currency) =>
@@ -130,3 +139,64 @@ export function summarizePrices(prices) {
 
   return summary;
 }
+
+// The package a new price starts with: the one last bought in this store, or
+// else anywhere. `prices` is newest first.
+export function startingPackage(product, prices, storeId) {
+  const earlier = prices.filter((p) => p.product_id === product.product_id);
+  const last = earlier.find((p) => p.store_id === storeId) ?? earlier[0];
+
+  return {
+    package_quantity: last ? String(Number(last.package_quantity)) : "1",
+    package_unit: last?.package_unit ?? defaultUnitForKind(product.unit_kind),
+  };
+}
+
+// Where you most likely are: the store of the price entered last, or the only
+// store. "" when neither says it.
+export function lastStoreId(prices, stores) {
+  const last = prices.reduce(
+    (newest, price) =>
+      !newest || price.created_at > newest.created_at ? price : newest,
+    null,
+  );
+
+  if (stores.some((store) => store.store_id === last?.store_id)) {
+    return last.store_id;
+  }
+  return stores.length === 1 ? stores[0].store_id : "";
+}
+
+// The store with the best regular price for most of these products:
+// { storeId, count }, or null when no product has a price to compare.
+//   summaries: from summarizePrices()
+export function cheapestStoreForList(productIds, summaries) {
+  const counts = new Map();
+
+  for (const id of productIds) {
+    const summary = summaries.get(id);
+    // One store alone says nothing about where it is cheapest.
+    if (!summary?.bestRegular || summary.stores.length < 2) continue;
+
+    const { store_id: storeId } = summary.bestRegular;
+    counts.set(storeId, (counts.get(storeId) ?? 0) + 1);
+  }
+
+  const [best] = [...counts].sort((a, b) => b[1] - a[1]);
+  return best ? { storeId: best[0], count: best[1] } : null;
+}
+
+// The price already logged today for the same package in the same store, so
+// ticking a product twice corrects it instead of logging it twice.
+export const sameDayPrice = (prices, body) =>
+  prices.find(
+    (price) =>
+      [
+        "product_id",
+        "store_id",
+        "observed_on",
+        "package_unit",
+        "is_sale",
+      ].every((key) => price[key] === body[key]) &&
+      Number(price.package_quantity) === body.package_quantity,
+  );

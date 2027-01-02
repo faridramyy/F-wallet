@@ -20,7 +20,12 @@ test("a brand-new user gets an empty app with settings", async () => {
   assert.equal(data.user.user_id, USER.sub);
   assert.equal(data.settings.currency, "CAD");
   assert.deepEqual(data.accounts, []);
-  assert.deepEqual(data.groceries, { stores: [], products: [], prices: [] });
+  assert.deepEqual(data.groceries, {
+    stores: [],
+    products: [],
+    prices: [],
+    list: [],
+  });
   assert.deepEqual(data.recurring, { rules: [], upcoming: [] });
 });
 

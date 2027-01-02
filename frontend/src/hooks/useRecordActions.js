@@ -28,12 +28,14 @@ export function useRecordActions({
   const Noun = capitalize(noun);
 
   return {
-    // The form dialogs show their own messages, so errors are passed on.
+    // Returns the saved record. The form dialogs show their own messages, so
+    // errors are passed on.
     async save(existing, body) {
       const { data } = existing
         ? await api.patch(`${path}/${existing[idKey]}`, body)
         : await api.post(path, body);
       onSaved(data[noun], { isNew: !existing });
+      return data[noun];
     },
 
     archive: (item) =>
