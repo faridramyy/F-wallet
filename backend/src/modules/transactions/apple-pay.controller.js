@@ -32,6 +32,25 @@ const categoryForMerchant = async (userId, merchant) => {
   return result.rows[0]?.category_id ?? null;
 };
 
+// The category the iPhone chose, if it is one that an expense can have.
+const activeExpenseCategory = async (userId, categoryId) => {
+  if (!categoryId) return null;
+
+  const { rows } = await query(
+    `
+      SELECT category_id
+      FROM f_wallet.categories
+      WHERE user_id = $1
+        AND category_id = $2
+        AND category_type = 'expense'
+        AND is_archived = FALSE
+    `,
+    [userId, categoryId],
+  );
+
+  return rows[0]?.category_id ?? null;
+};
+
 // POST /api/v1/transactions/apple-pay
 // `message` in the response is meant to be shown as the phone notification.
 export const createApplePayTransaction = async (req, res) => {
@@ -71,7 +90,8 @@ export const createApplePayTransaction = async (req, res) => {
     transaction_type: "expense",
     account_id: account.account_id,
     category_id:
-      (await categoryForMerchant(userId, merchant)) ?? category_id ?? null,
+      (await categoryForMerchant(userId, merchant)) ??
+      (await activeExpenseCategory(userId, category_id)),
     amount_cents: amountCents,
     transaction_date: todayIn(timezone),
     merchant,

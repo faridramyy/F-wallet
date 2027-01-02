@@ -50,15 +50,29 @@ test("every page has its own address", () => {
   expect(new Set(paths).size).toBe(paths.length);
 });
 
-test("the Shortcut prompt holds the address, token and fallback account", () => {
-  const settings = { url: "https://x.test/apple-pay", token: "fw_abc" };
+test("the Shortcut prompt holds the address, token and lists with ids", () => {
+  const prompt = buildShortcutPrompt({
+    url: "https://x.test/apple-pay",
+    token: "fw_abc",
+    accounts: [
+      { account_id: "a1", account_name: "Visa", card_last_four: "1234" },
+    ],
+    categories: [
+      category({ category_id: "c1", category_name: "Food" }),
+      category({
+        category_id: "c2",
+        category_name: "Salary",
+        category_type: "income",
+      }),
+    ],
+  });
 
-  expect(buildShortcutPrompt(settings)).toContain("Bearer fw_abc");
-  expect(buildShortcutPrompt(settings)).toContain(settings.url);
-  expect(buildShortcutPrompt(settings)).not.toContain("account_id");
-  expect(buildShortcutPrompt({ ...settings, accountId: "a1" })).toContain(
-    "account_id: a1",
-  );
+  expect(prompt).toContain("https://x.test/apple-pay");
+  expect(prompt).toContain("Bearer fw_abc");
+  expect(prompt).toContain("Visa, card ending 1234 = a1");
+  expect(prompt).toContain("Food = c1");
+  // A payment is always an expense.
+  expect(prompt).not.toContain("Salary");
 });
 
 test("signs in front of amounts", () => {

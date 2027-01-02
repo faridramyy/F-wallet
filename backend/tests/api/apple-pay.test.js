@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  UNKNOWN_ID,
   newAccount,
   newCategory,
   newToken,
@@ -59,6 +60,26 @@ test("an unknown card is reported in the app, unless there is a fallback", async
     ...pay({ ...body, account_id: visa.account_id }),
   );
   assert.equal(transaction.account_id, visa.account_id);
+});
+
+test("uses the iPhone's category, and ignores a wrong one", async () => {
+  const { pay } = await setUp();
+  const { category_id: food } = await newCategory();
+  const { category_id: salary } = await newCategory({
+    category_name: "Salary",
+    category_type: "income",
+  });
+  const categoryFor = async (merchant, category_id) =>
+    (
+      await ok(
+        ...pay({ amount: "$5", merchant, card: "Visa 1234", category_id }),
+      )
+    ).transaction.category_id;
+
+  assert.equal(await categoryFor("A", food), food);
+  assert.equal(await categoryFor("B", salary), null);
+  assert.equal(await categoryFor("C", UNKNOWN_ID), null);
+  assert.equal(await categoryFor("D", "Food"), null);
 });
 
 test("an unreadable amount is refused and reported", async () => {

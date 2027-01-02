@@ -57,10 +57,11 @@ test("a new token is shown once", async () => {
   expect((await screen.findByLabelText("Name")).value).toBe("iPhone Shortcut");
   await user.click(screen.getByRole("button", { name: "Create token" }));
 
-  expect(await screen.findByText("Bearer fw_secretwxyz")).toBeTruthy();
-  expect(
-    screen.getByText("http://api.test/api/v1/transactions/apple-pay"),
-  ).toBeTruthy();
+  // For an iPhone everything is in the prompt for Siri.
+  await user.click(await screen.findByRole("button", { name: "Copy prompt" }));
+  const prompt = await navigator.clipboard.readText();
+  expect(prompt).toContain("Bearer fw_secretwxyz");
+  expect(prompt).toContain("http://api.test/api/v1/transactions/apple-pay");
   await user.click(screen.getByRole("tab", { name: "Script" }));
   expect(screen.getByText("Bearer fw_secretwxyz")).toBeTruthy();
   // The example for scripts uses today's date in the user's timezone.

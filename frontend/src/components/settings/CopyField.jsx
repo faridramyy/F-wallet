@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
 import { useNotifications } from "../providers/useNotifications";
+import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 
-export function CopyButton({ text, label }) {
+// showLabel: a full button with the label, for a step's main action
+export function CopyButton({ text, label, showLabel = false }) {
   const { toast } = useNotifications();
   const [copied, setCopied] = useState(false);
 
@@ -18,12 +20,16 @@ export function CopyButton({ text, label }) {
     }
   }
 
-  return (
-    <IconButton
-      label={copied ? "Copied" : label}
-      icon={copied ? Check : Copy}
-      onClick={handleCopy}
-    />
+  const currentLabel = copied ? "Copied" : label;
+  const Icon = copied ? Check : Copy;
+
+  return showLabel ? (
+    <Button onClick={handleCopy}>
+      <Icon />
+      {currentLabel}
+    </Button>
+  ) : (
+    <IconButton label={currentLabel} icon={Icon} onClick={handleCopy} />
   );
 }
 

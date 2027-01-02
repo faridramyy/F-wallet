@@ -1,29 +1,44 @@
-// Builds the prompt the user pastes into an AI assistant to be guided through
-// making an iPhone Shortcut that records every Apple Pay payment. The server
-// reads the amount and finds the account, category and date, so the Shortcut
-// only passes on what the iPhone gives it.
-export function buildShortcutPrompt({ url, token, accountId }) {
-  return `Guide me step by step through making an iPhone automation in the Shortcuts app that sends every Apple Pay payment to my budgeting app. Use exactly these settings and add no other actions.
+// Builds the text the user pastes into "Describe a shortcut" in the Shortcuts
+// app. Siri makes the automation from it. At each payment the iPhone picks the
+// account and category from these lists, and the server does the rest.
+export function buildShortcutPrompt({ url, token, accounts, categories }) {
+  const accountLines = accounts
+    .map((account) =>
+      [
+        account.account_name,
+        account.institution_name,
+        account.card_last_four && `card ending ${account.card_last_four}`,
+      ]
+        .filter(Boolean)
+        .join(", ")
+        .concat(` = ${account.account_id}`),
+    )
+    .join("\n");
+  const categoryLines = categories
+    .filter((category) => category.category_type === "expense")
+    .map((category) => `${category.category_name} = ${category.category_id}`)
+    .join("\n");
 
-1. Shortcuts > Automation > + > Wallet (called "Transaction" before iOS 26). Select all my cards and all categories. Choose "Run Immediately". Then choose "Create New Shortcut" (called "New Blank Automation" before iOS 26).
+  return `When I tap to pay with Apple Pay, with any card, run immediately:
 
-2. Add the action "Get Contents of URL":
-   - URL: ${url}
-   - Method: POST
-   - Headers: one header. Key: Authorization. Value: Bearer ${token}
-   - Request Body: JSON, with these fields, all of type Text:
-     - amount: the variable Shortcut Input, set to its "Amount" property
-     - merchant: the variable Shortcut Input, set to its "Merchant" property
-     - card: the variable Shortcut Input, set to its "Card or Pass" property${
-       accountId ? `\n     - account_id: ${accountId}` : ""
-     }
+1. Use the on-device model. Give it the Card or Pass property and the Merchant property of the payment, and the two lists below. Ask it to match the card to one account and the merchant to one category. Set its Output to Dictionary, with the keys account_id and category_id.
 
-3. Add the action "Get Dictionary Value": get the value for the key "message" in Contents of URL.
+2. Get contents of this URL: ${url}
+Method: POST
+Header: Authorization = Bearer ${token}
+JSON body, all text:
+amount = Amount property of the payment
+merchant = Merchant property of the payment
+card = Card or Pass property of the payment
+account_id = account_id from step 1
+category_id = category_id from step 1
 
-4. Add the action "Show Notification" with the Dictionary Value from step 3.
+3. Show a notification with "message" from the answer.
 
-5. Let me test it with the play button. Without a payment the notification should be "The amount is missing.", which means that the connection works.
+Accounts:
+${accountLines}
 
-Do not convert the amount, and do not add a date or a category: the server does that. "message" always says what happened, also when a payment could not be recorded.
+Categories:
+${categoryLines}
 `;
 }

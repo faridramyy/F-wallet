@@ -46,10 +46,12 @@ export const applePaySchema = z.object({
     amount: z.union([z.string(), z.number()], "The amount is missing."),
     merchant: z.coerce.string().trim().optional(),
     card: z.coerce.string().trim().optional(),
+    // The iPhone's own guesses. They can be wrong, so an id that is not valid
+    // is ignored: the payment matters more.
     // Used when the card can't be matched to an account.
-    account_id: z.string().uuid("The account ID is not valid.").optional(),
+    account_id: z.string().uuid().optional().catch(undefined),
     // Used when this merchant has no earlier transaction to copy.
-    category_id: z.string().uuid("The category ID is not valid.").optional(),
+    category_id: z.string().uuid().optional().catch(undefined),
   }),
 });
 

@@ -15,11 +15,15 @@ Make one in Settings. It is shown once; the database only keeps a hash of it.
 It can add transactions and nothing else, can expire, and can be revoked at any
 time.
 
-For the Shortcut, make the token on the iPhone itself, so you can copy and paste.
-The window that shows the token has every step, and the same steps as a prompt
-for an AI assistant. To test the Shortcut without a payment, tap ▶ in it: "The
-amount is missing." means that it reaches the app. That try also appears under
-the bell.
+For the Shortcut, make the token on the iPhone itself. The window that shows the
+token has a prompt to copy. Paste it into "Describe a shortcut" in the Shortcuts
+app, and Siri builds the automation. The prompt holds the token and the names
+and ids of your accounts and categories; at each payment the iPhone picks the
+account and category from them.
+
+Then tap ▶ once and allow the connection, or the first payment gets stuck on
+that question. "The amount is missing." means that it reaches the app. That try
+also appears under the bell.
 
 To add an expense from a script:
 
@@ -37,7 +41,8 @@ curl http://localhost:4010/api/v1/transactions/apple-pay \
   `account_id` from the request is used, and the bell says that the card is
   unknown. Without `account_id`, the payment is refused.
 - **Category**: the one last used for the same merchant, or else `category_id`
-  from the request.
+  from the request. An id that is wrong is ignored, so the payment is recorded
+  anyway.
 - **Date**: today, in the timezone from Settings.
 
 A payment that could not be recorded also appears under the bell, because the
