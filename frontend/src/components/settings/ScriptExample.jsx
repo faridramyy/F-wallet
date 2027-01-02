@@ -33,22 +33,17 @@ export function ScriptExample({ token }) {
   const body = exampleBody(accountId, categoryId);
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4 text-sm">
-      <p className="font-medium">Any other script</p>
+    <div className="space-y-4 text-sm">
+      <p>
+        Send a <b>POST</b> request with a JSON body to add an income or expense.
+      </p>
       <CopyField label="URL" value={url} />
+      <CopyField label="Authorization" value={`Bearer ${token}`} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
-        <dt className="text-muted-foreground">Method</dt>
-        <dd>
-          <code>POST</code>
-        </dd>
-        <dt className="text-muted-foreground">Authorization</dt>
-        <dd className="min-w-0 truncate">
-          <code>Bearer {token.slice(0, 7)}…</code>
-        </dd>
         <dt className="text-muted-foreground">Idempotency-Key</dt>
         <dd>
-          A new unique value per transaction (e.g. a UUID). Retrying with the
-          same key never adds it twice.
+          Optional header: a new unique value per transaction (e.g. a UUID).
+          Retrying with the same key never adds it twice.
         </dd>
       </dl>
 

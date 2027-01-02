@@ -13,8 +13,13 @@ the network could read and change your data.
 
 Make one in Settings. It is shown once; the database only keeps a hash of it.
 It can add transactions and nothing else, can expire, and can be revoked at any
-time. The window that shows it also has a text to paste into an AI assistant,
-which then guides you through making the Shortcut.
+time.
+
+For the Shortcut, make the token on the iPhone itself, so you can copy and paste.
+The window that shows the token has every step, and the same steps as a prompt
+for an AI assistant. To test the Shortcut without a payment, tap ▶ in it: "The
+amount is missing." means that it reaches the app. That try also appears under
+the bell.
 
 To add an expense from a script:
 

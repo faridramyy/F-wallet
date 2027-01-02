@@ -45,7 +45,7 @@ export function CreateTokenDialog({ onClose, onSave }) {
   return (
     <FormDialog
       title="New API token"
-      description="Lets a script, like an iPhone Shortcut, add transactions. It can't read or change anything else."
+      description="Lets a script, like an iPhone Shortcut, add transactions. It can't read or change anything else. For a Shortcut, do this on the iPhone, so you can copy and paste the steps."
       {...dialogProps}
       onSubmit={handleSubmit}
       submitLabel="Create token"

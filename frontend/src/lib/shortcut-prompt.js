@@ -5,7 +5,7 @@
 export function buildShortcutPrompt({ url, token, accountId }) {
   return `Guide me step by step through making an iPhone automation in the Shortcuts app that sends every Apple Pay payment to my budgeting app. Use exactly these settings and add no other actions.
 
-1. Shortcuts > Automation > New Automation > Transaction. Select all my cards and all categories. Choose "Run Immediately". Then create a new blank automation.
+1. Shortcuts > Automation > + > Wallet (called "Transaction" before iOS 26). Select all my cards and all categories. Choose "Run Immediately". Then choose "Create New Shortcut" (called "New Blank Automation" before iOS 26).
 
 2. Add the action "Get Contents of URL":
    - URL: ${url}
@@ -21,6 +21,8 @@ export function buildShortcutPrompt({ url, token, accountId }) {
 3. Add the action "Get Dictionary Value": get the value for the key "message" in Contents of URL.
 
 4. Add the action "Show Notification" with the Dictionary Value from step 3.
+
+5. Let me test it with the play button. Without a payment the notification should be "The amount is missing.", which means that the connection works.
 
 Do not convert the amount, and do not add a date or a category: the server does that. "message" always says what happened, also when a payment could not be recorded.
 `;

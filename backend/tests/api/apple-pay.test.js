@@ -64,7 +64,9 @@ test("an unknown card is reported in the app, unless there is a fallback", async
 test("an unreadable amount is refused and reported", async () => {
   const { pay } = await setUp();
 
-  await refused(400, null, ...pay({ amount: "", card: "Visa" }));
+  // What the Shortcut shows when it is tried without a payment.
+  const empty = await refused(400, null, ...pay({ amount: "", card: "" }));
+  assert.equal(empty.message, "The amount is missing.");
   await refused(400, null, ...pay({ amount: "free", card: "Visa" }));
   assert.deepEqual(await titles(), [
     "Apple Pay transaction not recorded",

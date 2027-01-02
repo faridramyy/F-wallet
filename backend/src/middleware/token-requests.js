@@ -21,15 +21,19 @@ export const cleanTokenBody = (req, res, next) => {
 };
 
 // Nobody sees a Shortcut's error on the phone, so it is shown in the app too.
-// An error can name its own setting with `notifySetting`.
+// An error can name its own setting with `notifySetting`. The Shortcut shows
+// only `message`, so that gets the reasons in place of "Validation failed".
 export const notifyTokenFailure = async (error, req, res, next) => {
   const isDuplicate = error.code?.startsWith?.("idempotency_");
 
+  if (req.user?.apiTokenId && error.details) {
+    error.message = error.details.map((item) => item.message).join(" ");
+  }
+
   if (req.user?.apiTokenId && !isDuplicate) {
     const isKnown = error.statusCode && error.statusCode < 500;
-    const details = error.details?.map((item) => item.message).join(" ");
     const reason = isKnown
-      ? [error.message, details].filter(Boolean).join(": ")
+      ? error.message
       : "Something went wrong on the server.";
     const what = [req.body?.amount, req.body?.merchant]
       .filter(Boolean)

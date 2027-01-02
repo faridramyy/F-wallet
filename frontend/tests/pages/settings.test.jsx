@@ -57,17 +57,21 @@ test("a new token is shown once", async () => {
   await user.type(await screen.findByLabelText("Name"), "iPhone");
   await user.click(screen.getByRole("button", { name: "Create token" }));
 
-  expect(await screen.findByText("fw_secretwxyz")).toBeTruthy();
+  expect(await screen.findByText("Bearer fw_secretwxyz")).toBeTruthy();
   expect(
     screen.getByText("http://api.test/api/v1/transactions/apple-pay"),
   ).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: "Script" }));
+  expect(screen.getByText("Bearer fw_secretwxyz")).toBeTruthy();
   // The example for scripts uses today's date in the user's timezone.
   expect(screen.getByText(/"transaction_date": "2026-06-15"/)).toBeTruthy();
   expect(sent("POST /api-tokens")).toEqual([
     { token_name: "iPhone", expires_in_days: 90 },
   ]);
   await user.click(screen.getByRole("button", { name: "Done" }));
-  await waitFor(() => expect(screen.queryByText("fw_secretwxyz")).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByText("Bearer fw_secretwxyz")).toBeNull(),
+  );
   expect(screen.getByText("iPhone")).toBeTruthy();
 });
 
