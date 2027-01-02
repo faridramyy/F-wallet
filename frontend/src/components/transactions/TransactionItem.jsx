@@ -1,4 +1,4 @@
-import { Pencil, Trash2, Undo2 } from "lucide-react";
+import { Pencil, Smartphone, Trash2, Undo2 } from "lucide-react";
 import { cn } from "cn";
 
 import { ActionMenu } from "../ui/action-menu";
@@ -79,9 +79,19 @@ export function TransactionItem({
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">
-          {getTransactionTitle(transaction)}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="truncate text-sm font-semibold">
+            {getTransactionTitle(transaction)}
+          </p>
+          {/* Everything added with an API token. Only the icon on a phone, to
+              leave room for the name. */}
+          {transaction.source === "iphone_shortcut" && (
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted p-1 text-2xs text-muted-foreground sm:px-2 sm:py-0.5">
+              <Smartphone size={11} />
+              <span className="sr-only sm:not-sr-only">Shortcut</span>
+            </span>
+          )}
+        </div>
         <p className="mt-1 truncate text-xs text-muted-foreground">
           {getSubtitle(transaction)}
         </p>

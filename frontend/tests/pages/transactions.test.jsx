@@ -44,6 +44,18 @@ test("adds an expense", async () => {
   await waitFor(() => expect(sent("GET /accounts")).toHaveLength(1));
 });
 
+test("marks what came from the iPhone Shortcut", async () => {
+  await openApp("/transactions", {
+    transactions: [
+      transaction({ merchant: "Bakery", source: "iphone_shortcut" }),
+      transaction({ transaction_id: "typed", source: "manual" }),
+    ],
+  });
+
+  expect(await screen.findByText("Bakery")).toBeTruthy();
+  expect(screen.getAllByText("Shortcut")).toHaveLength(1);
+});
+
 test("adds a transfer between two accounts", async () => {
   const { user, sent } = await openApp("/transactions", {
     routes: { "POST /transactions/transfers": saved },

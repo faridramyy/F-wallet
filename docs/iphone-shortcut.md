@@ -44,6 +44,9 @@ curl http://localhost:4010/api/v1/transactions/apple-pay \
   from the request. An id that is wrong is ignored, so the payment is recorded
   anyway.
 - **Date**: today, in the timezone from Settings.
+- **Tag**: the transaction shows "Shortcut" next to its name (on a phone, a small
+  phone icon). So does everything
+  else that was added with an API token.
 
 A payment that could not be recorded also appears under the bell, because the
 phone may not show the error. The answer's `message` is written to be shown as
