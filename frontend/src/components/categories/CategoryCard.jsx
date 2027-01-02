@@ -1,9 +1,11 @@
 import { Archive, GripVertical, Pencil } from "lucide-react";
+import { Link } from "react-router-dom";
 import { cn } from "cn";
 
 import { BudgetMeter } from "./BudgetMeter";
 import { ActionMenu } from "../ui/action-menu";
 import { IconButton } from "../ui/icon-button";
+import { getMonthContext } from "../../lib/analytics";
 import { formatCents } from "../../lib/formatters";
 
 // "$20.00 left", "Fully used" or "$5.00 over".
@@ -50,7 +52,7 @@ export function CategoryCard({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 px-3 text-card-foreground sm:px-4",
+        "relative flex items-start gap-2 px-3 text-card-foreground transition-colors hover:bg-muted/40 sm:px-4",
         isChild ? "py-2.5" : "py-4",
         isDragging && "opacity-50",
       )}
@@ -60,19 +62,22 @@ export function CategoryCard({
         {...dragHandleProps}
         icon={GripVertical}
         label={`Reorder ${name}`}
-        className="-ml-1 cursor-grab touch-none text-muted-foreground/60 active:cursor-grabbing"
+        className="relative z-10 -ml-1 cursor-grab touch-none text-muted-foreground/60 active:cursor-grabbing"
       />
 
       <div className="min-w-0 flex-1 pt-1">
         <div className="flex items-baseline justify-between gap-3">
-          <p
+          {/* The link covers the whole card, under the buttons. */}
+          <Link
+            to={`/transactions?category=${category.category_id}&month=${getMonthContext().current.key}`}
+            title={`Show this month's ${name} transactions`}
             className={cn(
-              "truncate",
+              "truncate outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset",
               isChild ? "text-sm" : "text-base font-semibold",
             )}
           >
             {name}
-          </p>
+          </Link>
 
           {showsSpending && (
             <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -101,12 +106,7 @@ export function CategoryCard({
 
         {(details || hasLimit) && (
           <div className="mt-1.5 flex items-baseline justify-between gap-3">
-            <p
-              className="truncate text-xs text-muted-foreground"
-              title={accountName && "Default account"}
-            >
-              {details}
-            </p>
+            <p className="truncate text-xs text-muted-foreground">{details}</p>
             {hasLimit && <LimitStatus {...budget} currency={currency} />}
           </div>
         )}
@@ -114,7 +114,7 @@ export function CategoryCard({
 
       <ActionMenu
         label={`${name} actions`}
-        className="-mr-1"
+        className="relative z-10 -mr-1"
         items={[
           { icon: Pencil, label: "Edit", onClick: () => onEdit(category) },
           {

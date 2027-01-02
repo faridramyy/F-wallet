@@ -7,6 +7,8 @@
 //   type        "income" | "expense" | "transfer" | "refund"
 //   from, to    "YYYY-MM-DD", inclusive
 
+import { daysInMonth } from "./analytics";
+
 export const UNCATEGORIZED = "uncategorized";
 
 export const EMPTY_FILTERS = {
@@ -20,6 +22,30 @@ export const EMPTY_FILTERS = {
 
 export const hasActiveFilters = (filters) =>
   Object.values(filters).some((value) => value !== "");
+
+// The filters a link to the page asks for, from its URLSearchParams:
+//   ?account=<id>                      from an account card
+//   ?category=<id>&month=<YYYY-MM>     from a category card
+// An unknown account or category, or a wrong month, is ignored.
+export function filtersFromAddress(params, accounts, categories) {
+  const accountId = params.get("account");
+  const categoryId = params.get("category");
+  const month = params.get("month");
+  const filters = { ...EMPTY_FILTERS };
+
+  if (accounts.some((a) => a.account_id === accountId)) {
+    filters.accountId = accountId;
+  }
+  if (categories.some((c) => c.category_id === categoryId)) {
+    filters.categoryId = categoryId;
+  }
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    filters.from = `${month}-01`;
+    filters.to = `${month}-${daysInMonth(...month.split("-").map(Number))}`;
+  }
+
+  return filters;
+}
 
 const SEARCH_FIELDS = [
   "description",

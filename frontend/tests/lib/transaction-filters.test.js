@@ -4,6 +4,7 @@ import {
   EMPTY_FILTERS,
   UNCATEGORIZED,
   filterTransactions,
+  filtersFromAddress,
   hasActiveFilters,
 } from "@/lib/transaction-filters";
 import { category, transaction } from "../helpers/data";
@@ -64,4 +65,18 @@ test("both sides of a transfer match an account", () => {
 test("a category includes every level below it", () => {
   expect(found({ categoryId: "food" })).toEqual(["lunch"]);
   expect(found({ categoryId: UNCATEGORIZED })).toEqual(["cash"]);
+});
+
+test("a link can ask for a category and a month", () => {
+  const from = (address) =>
+    filtersFromAddress(new URLSearchParams(address), [], categories);
+
+  expect(from("category=food&month=2028-02")).toEqual({
+    ...EMPTY_FILTERS,
+    categoryId: "food",
+    from: "2028-02-01",
+    to: "2028-02-29",
+  });
+  expect(from("category=gone&month=2026-13")).toEqual(EMPTY_FILTERS);
+  expect(from("")).toEqual(EMPTY_FILTERS);
 });

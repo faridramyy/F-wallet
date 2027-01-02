@@ -49,8 +49,9 @@ Without a budget for today it shows this month's spending.
 
 Below it, each category shows its spending and limit. A parent category counts
 its sub-categories too. The bar is green, then amber from 80% of the limit.
-When it is over, the bright red part is what went over the limit. The "…" menu
-edits or archives a category. Drag a category to change the order.
+When it is over, the bright red part is what went over the limit. Press a
+category to see its transactions of this month, sub-categories included. The
+"…" menu edits or archives a category. Drag the handle to change the order.
 
 A category can have a default account, which a new transaction then picks by
 itself. Deleting a category for good keeps its transactions, without a category.

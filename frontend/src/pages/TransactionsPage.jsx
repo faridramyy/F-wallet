@@ -16,8 +16,8 @@ import { useAppData } from "../components/providers/useAppData";
 import { useAction } from "../hooks/useAction";
 import { formatDateKey, getTransactionTitle } from "../lib/formatters";
 import {
-  EMPTY_FILTERS,
   filterTransactions,
+  filtersFromAddress,
   hasActiveFilters,
 } from "../lib/transaction-filters";
 
@@ -85,18 +85,17 @@ function History({ onEdit }) {
       ? updateRefund(refundDialog.refund.transaction_id, body)
       : createRefund(refundDialog.expense.transaction_id, body);
 
-  // ?account=<id> (from an account card) opens the list filtered to it. The
-  // address is cleared once the filters change, so a reload keeps the change.
+  // A link from an account or category card opens the list already filtered.
+  // The address is cleared once the filters change, so a reload does not bring
+  // the link's filters back.
   const [params, setParams] = useSearchParams();
-  const [filters, setFilters] = useState(() => {
-    const accountId = params.get("account");
-    const exists = accounts.some((a) => a.account_id === accountId);
-    return exists ? { ...EMPTY_FILTERS, accountId } : EMPTY_FILTERS;
-  });
+  const [filters, setFilters] = useState(() =>
+    filtersFromAddress(params, accounts, categories),
+  );
 
   function handleFiltersChange(next) {
     setFilters(next);
-    if (params.has("account")) setParams({}, { replace: true });
+    if (params.size > 0) setParams({}, { replace: true });
   }
 
   // Filters run over the loaded history (HISTORY_MONTHS at startup, plus

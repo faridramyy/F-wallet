@@ -74,3 +74,47 @@ test("archives a category from its menu", async () => {
   );
   await waitFor(() => expect(sent(`DELETE /categories/${id}`)).toHaveLength(1));
 });
+
+test("pressing a category shows only its transactions of this month", async () => {
+  const food = category();
+  const dining = category({
+    category_id: "dining",
+    category_name: "Dining",
+    parent_category_id: food.category_id,
+  });
+  const { user } = await openApp("/categories", {
+    data: {
+      categories: [
+        food,
+        dining,
+        category({ category_id: "travel", category_name: "Travel" }),
+      ],
+    },
+    transactions: [
+      transaction({ transaction_id: "a", merchant: "Metro" }),
+      transaction({
+        transaction_id: "b",
+        merchant: "Sushi bar",
+        category_id: "dining",
+      }),
+      transaction({
+        transaction_id: "c",
+        merchant: "Airline",
+        category_id: "travel",
+      }),
+      transaction({
+        transaction_id: "d",
+        merchant: "Old shop",
+        transaction_date: "2026-05-31",
+      }),
+    ],
+  });
+
+  await user.click(await screen.findByRole("link", { name: "Food" }));
+
+  expect(await screen.findByText("Matching transactions")).toBeTruthy();
+  expect(screen.getAllByText("Metro").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Sushi bar").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Airline")).toBeNull();
+  expect(screen.queryByText("Old shop")).toBeNull();
+});
