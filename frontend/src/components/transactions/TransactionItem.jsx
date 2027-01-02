@@ -36,6 +36,11 @@ export function TransactionItem({
   const type = transaction.transaction_type;
   const { icon: Icon, sign, text, badge } = getTransactionKind(type);
 
+  // A transfer between two currencies shows both amounts, each in its own.
+  const isConverted =
+    type === "transfer" &&
+    transaction.account_currency !== transaction.to_account_currency;
+
   const refundedCents = Number(transaction.refunded_cents ?? 0);
   const canRefund =
     onRefund && type === "expense" && refundedCents < transaction.amount_cents;
@@ -85,8 +90,20 @@ export function TransactionItem({
       <div className="shrink-0 text-right">
         <p className={cn("text-sm font-semibold tabular-nums", text)}>
           {sign}
-          {formatCents(transaction.amount_cents, currency)}
+          {formatCents(
+            transaction.amount_cents,
+            isConverted ? transaction.account_currency : currency,
+          )}
         </p>
+        {isConverted && (
+          <p className="mt-0.5 text-2xs text-muted-foreground">
+            {formatCents(
+              transaction.to_amount_cents,
+              transaction.to_account_currency,
+            )}{" "}
+            arrived
+          </p>
+        )}
         {refundedCents > 0 && (
           <p className="mt-0.5 text-2xs text-muted-foreground">
             {formatCents(refundedCents, currency)} refunded

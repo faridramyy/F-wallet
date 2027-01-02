@@ -44,12 +44,12 @@ An account's balance is not stored. It is always
 opening_balance_cents + the sum of its transaction_entries
 ```
 
-| Transaction | Entries                                                 |
-| ----------- | ------------------------------------------------------- |
-| Income      | `+amount` on the account                                |
-| Expense     | `-amount` on the account                                |
-| Refund      | `+amount` on the account                                |
-| Transfer    | `-amount` on the first account, `+amount` on the second |
+| Transaction | Entries                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Income      | `+amount` on the account                                                                                                        |
+| Expense     | `-amount` on the account                                                                                                        |
+| Refund      | `+amount` on the account                                                                                                        |
+| Transfer    | `-amount` on the first account, `+amount` on the second. With two currencies, the second gets what arrived, in its own currency |
 
 For a credit card the opening balance is what you owed at the start, so what
 you owe now is `opening_balance_cents - the sum of its entries`.

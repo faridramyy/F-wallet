@@ -26,7 +26,8 @@ Paused rules, and rules on an archived account or category, are not shown.
 
 An expense can be refunded, in parts too, up to its amount. A refund lowers
 spending; it is not income. A transfer moves money between two accounts, and is
-neither income nor spending.
+neither income nor spending. When the two accounts have different currencies,
+the form asks for the exchange rate and shows what arrives.
 
 ## Accounts
 

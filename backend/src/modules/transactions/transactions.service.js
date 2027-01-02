@@ -14,7 +14,7 @@ import { assertCategoryUsable } from "../categories/categories.service.js";
 // so an account balance is opening_balance_cents + SUM(entries).
 // Expense = money leaves the account (negative). Income = money enters it.
 // A transfer has two entries: -amount on the source, +amount on the
-// destination. A refund is one +amount entry (money comes back).
+// destination (converted when its currency differs). A refund is one +amount entry (money comes back).
 export const signedAmount = (type, cents) =>
   type === "expense" ? -cents : cents;
 
@@ -58,7 +58,7 @@ const transactionColumns = `
 
 // Adds `entries`, `account_id` and `account_name` to each transaction row and
 // converts bigint (which pg returns as a string) to a normal number.
-// For a transfer, account_* is the source and to_account_* the destination.
+// For a transfer, account_* is the source and to_* the destination.
 const withEntries = async (run, userId, rows) => {
   if (rows.length === 0) return [];
 
@@ -69,6 +69,7 @@ const withEntries = async (run, userId, rows) => {
         e.transaction_id,
         e.account_id,
         a.account_name,
+        a.currency,
         e.entry_role,
         e.amount_cents
       FROM f_wallet.transaction_entries AS e
@@ -103,8 +104,11 @@ const withEntries = async (run, userId, rows) => {
       refunded_cents: Number(row.refunded_cents),
       account_id: entries[0]?.account_id ?? null,
       account_name: entries[0]?.account_name ?? null,
+      account_currency: entries[0]?.currency ?? null,
       to_account_id: destination?.account_id ?? null,
       to_account_name: destination?.account_name ?? null,
+      to_account_currency: destination?.currency ?? null,
+      to_amount_cents: destination?.amount_cents ?? null,
       entries,
     };
   });

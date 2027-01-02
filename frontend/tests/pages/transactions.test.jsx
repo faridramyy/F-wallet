@@ -63,6 +63,75 @@ test("adds a transfer between two accounts", async () => {
   );
 });
 
+const euros = account({
+  account_id: "10000000-0000-4000-8000-000000000003",
+  account_name: "Euros",
+  currency: "EUR",
+});
+
+test("a transfer to another currency asks for the exchange rate", async () => {
+  const { user, sent } = await openApp("/transactions", {
+    data: { accounts: [account(), visa, euros] },
+    routes: { "POST /transactions/transfers": saved },
+  });
+
+  await user.click(screen.getByRole("button", { name: /Add new Transaction/ }));
+  await user.click(await screen.findByRole("tab", { name: "Transfer" }));
+  await user.type(screen.getByLabelText("Amount"), "50");
+  expect(screen.queryByLabelText(/Exchange rate/)).toBeNull();
+
+  await choose(user, "To", /Euros/);
+  const rate = screen.getByLabelText("Exchange rate (1 CAD in EUR)");
+  await user.type(rate, "abc");
+  await user.click(screen.getByRole("button", { name: "Add transfer" }));
+  expect(await screen.findByText(/Enter a valid exchange rate/)).toBeTruthy();
+  expect(sent("POST /transactions/transfers")).toEqual([]);
+
+  await user.clear(rate);
+  await user.type(rate, "0.6254");
+  expect(screen.getByText("€31.27 arrives.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Add transfer" }));
+
+  await waitFor(() =>
+    expect(sent("POST /transactions/transfers")[0]).toMatchObject({
+      to_account_id: euros.account_id,
+      amount_cents: 5000,
+      to_amount_cents: 3127,
+    }),
+  );
+});
+
+test("editing a transfer between currencies starts from its rate", async () => {
+  const transfer = transaction({
+    transaction_type: "transfer",
+    merchant: null,
+    category_id: null,
+    amount_cents: 5000,
+    account_currency: "CAD",
+    to_account_id: euros.account_id,
+    to_account_name: "Euros",
+    to_account_currency: "EUR",
+    to_amount_cents: 3100,
+  });
+  const own = `PATCH /transactions/transfers/${transfer.transaction_id}`;
+  const { user, sent } = await openApp("/transactions", {
+    data: { accounts: [account(), euros] },
+    transactions: [transfer],
+    routes: { [own]: (body) => ({ transaction: { ...transfer, ...body } }) },
+  });
+
+  expect(await screen.findByText("€31.00 arrived")).toBeTruthy();
+  await act(user, "Edit");
+  const rate = await screen.findByLabelText(/Exchange rate/);
+  expect(rate.value).toBe("0.62");
+  await user.clear(rate);
+  await user.type(rate, "0.64");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText("€32.00 arrived")).toBeTruthy();
+  expect(sent(own)).toEqual([{ to_amount_cents: 3200 }]);
+});
+
 test("a wrong amount is refused before anything is sent", async () => {
   const { user, sent } = await openApp("/transactions");
 

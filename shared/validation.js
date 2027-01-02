@@ -257,6 +257,9 @@ export const transferBody = bodies(
     from_account_id: id("Choose the account to move money from"),
     to_account_id: id("Choose the account to move money to"),
     amount_cents: positiveCents,
+    // What arrives, in the currency of the "to" account. Only for accounts
+    // with different currencies, where the server requires it.
+    to_amount_cents: positiveCents.optional(),
     transaction_date: dateString,
     description: optionalText("Description", LIMITS.description),
     notes,

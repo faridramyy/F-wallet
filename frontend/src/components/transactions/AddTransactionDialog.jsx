@@ -15,7 +15,12 @@ import { pickCategory } from "../../lib/categories";
 import { INVALID_AMOUNT } from "../../lib/dialogs";
 import { capitalize } from "../../lib/text";
 import { TYPE_TABS } from "../../lib/transaction-kinds";
-import { centsToInput, dollarsToCents } from "../../lib/formatters";
+import { convertCents, rateBetween } from "../../lib/exchange-rate";
+import {
+  centsToInput,
+  dollarsToCents,
+  formatCents,
+} from "../../lib/formatters";
 import { accountOptions, categoryOptions } from "../../lib/select-options";
 import { LIMITS, transactionBody, transferBody } from "../../lib/validation";
 
@@ -26,11 +31,21 @@ function typeTabsFor(transaction) {
   return Object.values(TYPE_TABS);
 }
 
+// "USD/EUR" for a transfer between two currencies, otherwise null.
+const currencyPair = (from, to) =>
+  from && to && from !== to ? `${from}/${to}` : null;
+
+const savedPair = (transaction) =>
+  currencyPair(transaction?.account_currency, transaction?.to_account_currency);
+
 function getInitialForm(transaction, accounts) {
   if (!transaction) {
     return {
       transaction_type: "expense",
       amount: "",
+      exchange_rate: "",
+      // The currencies the rate was typed for; for others it doesn't count.
+      rate_pair: null,
       account_id: accounts[0]?.account_id ?? "",
       to_account_id: accounts[1]?.account_id ?? "",
       category_id: "",
@@ -44,6 +59,10 @@ function getInitialForm(transaction, accounts) {
   return {
     transaction_type: transaction.transaction_type,
     amount: centsToInput(transaction.amount_cents),
+    exchange_rate: savedPair(transaction)
+      ? rateBetween(transaction.amount_cents, transaction.to_amount_cents)
+      : "",
+    rate_pair: savedPair(transaction),
     // For a transfer this is the "from" account.
     account_id: transaction.account_id ?? "",
     to_account_id: transaction.to_account_id ?? "",
@@ -57,7 +76,8 @@ function getInitialForm(transaction, accounts) {
 
 // The request body for a form, in API shape. Only the fields that belong to
 // the type are sent: income has no merchant, a transfer no category.
-function toPayload(form, amountCents) {
+//   toAmountCents: what arrives, for a transfer between two currencies
+function toPayload(form, amountCents, toAmountCents) {
   const shared = {
     amount_cents: amountCents,
     transaction_date: form.transaction_date,
@@ -69,6 +89,7 @@ function toPayload(form, amountCents) {
     return {
       from_account_id: form.account_id,
       to_account_id: form.to_account_id,
+      ...(toAmountCents !== undefined && { to_amount_cents: toAmountCents }),
       ...shared,
     };
   }
@@ -114,6 +135,22 @@ export function AddTransactionDialog({
   const tabs = typeTabsFor(transaction);
 
   const account = accounts.find((a) => a.account_id === form.account_id);
+
+  // An account archived after the transfer is not in `accounts`.
+  const currencyOf = (id) =>
+    accounts.find((a) => a.account_id === id)?.currency ??
+    (id === transaction?.account_id
+      ? transaction?.account_currency
+      : id === transaction?.to_account_id
+        ? transaction?.to_account_currency
+        : undefined);
+  const fromCurrency = currencyOf(form.account_id);
+  const toCurrency = currencyOf(form.to_account_id);
+  const pair = isTransfer ? currencyPair(fromCurrency, toCurrency) : null;
+  const exchangeRate = form.rate_pair === pair ? form.exchange_rate : "";
+  const typedCents = dollarsToCents(form.amount);
+  const arrivingCents =
+    pair && typedCents ? convertCents(typedCents, exchangeRate) : null;
 
   // Categories of the chosen type, parents with their sub-categories. If the
   // transaction's category was archived later it is no longer listed, so it
@@ -165,14 +202,27 @@ export function AddTransactionDialog({
       return toast.error(INVALID_AMOUNT);
     }
 
+    const toAmountCents = pair
+      ? convertCents(amountCents, exchangeRate)
+      : undefined;
+
+    if (toAmountCents === null) {
+      return toast.error("Enter a valid exchange rate, for example 1.3654.");
+    }
+
     const rules = isTransfer ? transferBody : transactionBody;
 
     return save({
       schema: isEditing ? rules.update : rules.create,
-      body: toPayload(form, amountCents),
+      body: toPayload(form, amountCents, toAmountCents),
       // An untouched archived category is not sent, so never re-validated.
       original:
-        transaction && toPayload(initialForm, Number(transaction.amount_cents)),
+        transaction &&
+        toPayload(
+          initialForm,
+          Number(transaction.amount_cents),
+          savedPair(transaction) ? transaction.to_amount_cents : undefined,
+        ),
       send: (body) => onSave(body, { isTransfer }),
       success: `${capitalize(type)} ${isEditing ? "updated" : "added"}.`,
       failure: "Unable to save transaction.",
@@ -213,7 +263,7 @@ export function AddTransactionDialog({
       <AmountField
         value={form.amount}
         onValueChange={(amount) => update({ amount })}
-        currency={account?.currency}
+        currency={isTransfer ? fromCurrency : account?.currency}
       />
 
       {isTransfer ? (
@@ -263,6 +313,29 @@ export function AddTransactionDialog({
             />
           </Field>
         </div>
+      )}
+
+      {pair && (
+        <Field
+          label={`Exchange rate (1 ${fromCurrency} in ${toCurrency})`}
+          htmlFor="exchange_rate"
+          hint={
+            arrivingCents
+              ? `${formatCents(arrivingCents, toCurrency)} arrives.`
+              : `How many ${toCurrency} you get for 1 ${fromCurrency}.`
+          }
+        >
+          <Input
+            id="exchange_rate"
+            required
+            inputMode="decimal"
+            value={exchangeRate}
+            onChange={(event) =>
+              update({ exchange_rate: event.target.value, rate_pair: pair })
+            }
+            placeholder="e.g. 1.3654"
+          />
+        </Field>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">

@@ -18,7 +18,45 @@ import {
 // row that names both accounts, with two ledger entries:
 //   source       -amount  (money leaves)
 //   destination  +amount  (money arrives; paying a credit card lowers its debt)
+// Between two currencies the destination gets `to_amount_cents` instead.
 // Transfers are not income or spending, so reports leave them out.
+
+// What arrives in the destination account, in its own currency.
+//   sentCents:  to_amount_cents from the request, if any
+//   savedCents: what arrived before the edit, if it was in another currency
+const receivedCents = async (
+  run,
+  userId,
+  { fromAccountId, toAccountId, amountCents, sentCents, savedCents },
+) => {
+  const { rows } = await run(
+    `
+      SELECT DISTINCT currency
+      FROM f_wallet.accounts
+      WHERE user_id = $1 AND account_id = ANY ($2::uuid[])
+    `,
+    [userId, [fromAccountId, toAccountId]],
+  );
+
+  if (rows.length === 1) {
+    if (sentCents !== undefined && sentCents !== amountCents) {
+      throw createError(
+        "Both accounts use the same currency, so the same amount must arrive.",
+        400,
+      );
+    }
+    return amountCents;
+  }
+
+  const received = sentCents ?? savedCents;
+  if (received === undefined) {
+    throw createError(
+      "These accounts use different currencies. Send to_amount_cents, the amount that arrives.",
+      400,
+    );
+  }
+  return received;
+};
 
 // POST /api/v1/transactions/transfers
 export const createTransfer = async (req, res) => {
@@ -28,6 +66,13 @@ export const createTransfer = async (req, res) => {
   const created = await transaction(async (run) => {
     await assertAccountUsable(run, userId, data.from_account_id);
     await assertAccountUsable(run, userId, data.to_account_id);
+
+    const toAmountCents = await receivedCents(run, userId, {
+      fromAccountId: data.from_account_id,
+      toAccountId: data.to_account_id,
+      amountCents: data.amount_cents,
+      sentCents: data.to_amount_cents,
+    });
 
     const transferGroupId = randomUUID();
     await run(
@@ -64,7 +109,7 @@ export const createTransfer = async (req, res) => {
       transactionId,
       accountId: data.to_account_id,
       role: "destination",
-      amountCents: data.amount_cents,
+      amountCents: toAmountCents,
     });
 
     return findTransaction(run, userId, transactionId);
@@ -113,6 +158,28 @@ export const updateTransfer = async (req, res) => {
       await assertAccountUsable(run, userId, toAccountId);
     }
 
+    // Editing only a note or date never changes a balance, even when an
+    // account's currency was changed after the transfer.
+    const moneyChanged = [
+      "from_account_id",
+      "to_account_id",
+      "amount_cents",
+      "to_amount_cents",
+    ].some((field) => updates[field] !== undefined);
+
+    const toAmountCents = moneyChanged
+      ? await receivedCents(run, userId, {
+          fromAccountId,
+          toAccountId,
+          amountCents,
+          sentCents: updates.to_amount_cents,
+          savedCents:
+            source.currency === destination.currency
+              ? undefined
+              : destination.amount_cents,
+        })
+      : destination.amount_cents;
+
     await run(
       `
         UPDATE f_wallet.transfer_groups
@@ -140,7 +207,7 @@ export const updateTransfer = async (req, res) => {
     await updateEntry(run, userId, destination.entry_id, {
       accountId: toAccountId,
       role: "destination",
-      amountCents,
+      amountCents: toAmountCents,
     });
 
     return findTransaction(run, userId, transactionId);

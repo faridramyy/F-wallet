@@ -205,6 +205,7 @@ export function AppDataProvider({ children }) {
 
   // Transfers between two accounts:
   //   { from_account_id, to_account_id, amount_cents, transaction_date, ... }
+  // and to_amount_cents, what arrives, when their currencies differ.
   const createTransfer = (body) => saveTransaction("post", "/transfers", body);
 
   const updateTransfer = (transactionId, changes) =>

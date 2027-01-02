@@ -43,20 +43,20 @@ Deleting one for good keeps its transactions, without a category.
 
 ## Transactions
 
-| Request                              | Does                                                                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `GET /transactions`                  | Newest first. Optional: `limit` (50, up to 200), `offset`, `account_id`, `category_id`, `transaction_type`, `from`, `to` |
-| `GET /transactions/:id`              | One transaction                                                                                                          |
-| `POST /transactions`                 | Adds an income or expense. Also takes an API token                                                                       |
-| `PATCH /transactions/:id`            | Changes an income or expense                                                                                             |
-| `DELETE /transactions/:id`           | Moves it to Deleted                                                                                                      |
-| `POST /transactions/transfers`       | Adds a transfer; `PATCH /transactions/transfers/:id` changes it                                                          |
-| `POST /transactions/:id/refunds`     | Refunds an expense; `PATCH /transactions/refunds/:id` changes it                                                         |
-| `POST /transactions/apple-pay`       | Adds an Apple Pay payment. Also takes an API token                                                                       |
-| `GET /transactions/deleted`          | What is in Deleted                                                                                                       |
-| `POST /transactions/:id/restore`     | Puts one back                                                                                                            |
-| `DELETE /transactions/:id/permanent` | Deletes one for good                                                                                                     |
-| `DELETE /transactions/deleted`       | Deletes everything in Deleted for good                                                                                   |
+| Request                              | Does                                                                                                                       |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `GET /transactions`                  | Newest first. Optional: `limit` (50, up to 200), `offset`, `account_id`, `category_id`, `transaction_type`, `from`, `to`   |
+| `GET /transactions/:id`              | One transaction                                                                                                            |
+| `POST /transactions`                 | Adds an income or expense. Also takes an API token                                                                         |
+| `PATCH /transactions/:id`            | Changes an income or expense                                                                                               |
+| `DELETE /transactions/:id`           | Moves it to Deleted                                                                                                        |
+| `POST /transactions/transfers`       | Adds a transfer; `PATCH /transactions/transfers/:id` changes it. Between two currencies, `to_amount_cents` is what arrives |
+| `POST /transactions/:id/refunds`     | Refunds an expense; `PATCH /transactions/refunds/:id` changes it                                                           |
+| `POST /transactions/apple-pay`       | Adds an Apple Pay payment. Also takes an API token                                                                         |
+| `GET /transactions/deleted`          | What is in Deleted                                                                                                         |
+| `POST /transactions/:id/restore`     | Puts one back                                                                                                              |
+| `DELETE /transactions/:id/permanent` | Deletes one for good                                                                                                       |
+| `DELETE /transactions/deleted`       | Deletes everything in Deleted for good                                                                                     |
 
 ## Budgets
 
